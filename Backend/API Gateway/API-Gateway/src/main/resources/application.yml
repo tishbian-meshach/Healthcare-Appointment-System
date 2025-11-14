@@ -1,0 +1,65 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  main:
+    web-application-type: reactive
+    allow-bean-definition-overriding: true
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: doctors-service
+              uri: lb://doctors-service
+              predicates:
+                - Path=/doctors/**
+              filters:
+                - RewritePath=/doctors/(?<segment>.*), /doctors/${segment}
+            - id: patients-service
+              uri: lb://patients-service
+              predicates:
+                - Path=/patients/**
+              filters:
+                - RewritePath=/patients/(?<segment>.*), /patients/${segment}
+            - id: appointments-service
+              uri: lb://appointments-service
+              predicates:
+                - Path=/appointments/**
+              filters:
+                - RewritePath=/appointments/(?<segment>.*), /appointments/${segment}
+            - id: swagger-ui
+              uri: http://localhost:8080
+              predicates:
+                - Path=/swagger-ui/**
+            - id: webjars
+              uri: http://localhost:8080
+              predicates:
+                - Path=/webjars/**
+            - id: swagger-resources
+              uri: http://localhost:8080
+              predicates:
+                - Path=/swagger-resources/**
+            - id: v3-api-docs
+              uri: http://localhost:8080
+              predicates:
+                - Path=/v3/api-docs/**
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "*"
+                allowedMethods: GET,POST,PUT,DELETE,OPTIONS,PATCH
+                allowedHeaders: "*"
+                allowCredentials: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    hostname: localhost

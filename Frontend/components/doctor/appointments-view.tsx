@@ -1,0 +1,293 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Clock, User, MapPin, Phone, CheckCircle, XCircle } from 'lucide-react'
+import { apiClient, Appointment as ApiAppointment } from '@/lib/api'
+
+interface Appointment {
+  id: string
+  patientName: string
+  patientPhone: string
+  date: string
+  time: string
+  status: 'upcoming' | 'completed' | 'cancelled'
+  reason: string
+  notes?: string
+}
+
+interface Patient {
+  id: number
+  name: string
+  email: string
+  contactNo: string
+}
+
+// Mock appointments data
+const MOCK_APPOINTMENTS: Appointment[] = [
+  {
+    id: '1',
+    patientName: 'John Smith',
+    patientPhone: '+1 (555) 123-4567',
+    date: '2025-11-15',
+    time: '09:00 AM',
+    status: 'upcoming',
+    reason: 'Chest pain check-up',
+    notes: 'Patient mentioned family history of heart disease'
+  },
+  {
+    id: '2',
+    patientName: 'Sarah Davis',
+    patientPhone: '+1 (555) 234-5678',
+    date: '2025-11-15',
+    time: '10:30 AM',
+    status: 'upcoming',
+    reason: 'Routine cardiac check',
+    notes: 'Previous ECG normal, routine follow-up'
+  },
+  {
+    id: '3',
+    patientName: 'Michael Brown',
+    patientPhone: '+1 (555) 345-6789',
+    date: '2025-11-14',
+    time: '02:00 PM',
+    status: 'completed',
+    reason: 'Post-surgery follow-up',
+  },
+  {
+    id: '4',
+    patientName: 'Emily Wilson',
+    patientPhone: '+1 (555) 456-7890',
+    date: '2025-11-13',
+    time: '11:00 AM',
+    status: 'cancelled',
+    reason: 'Blood pressure monitoring',
+  },
+]
+
+interface AppointmentsViewProps {
+  viewType: 'upcoming' | 'completed' | 'cancelled'
+}
+
+export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
+  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      try {
+        const userId = localStorage.getItem('userId')
+        if (!userId) return
+
+        const response = await apiClient.getAppointmentsByDoctor(parseInt(userId))
+        if (response.data) {
+          // Transform API appointments to component format
+          const transformedAppointments: Appointment[] = await Promise.all(
+            response.data.map(async (apiApt: ApiAppointment) => {
+              // Fetch patient details
+              const patientResponse = await apiClient.getPatientById(apiApt.patientId)
+              const patient = patientResponse.data
+
+              return {
+                id: apiApt.id.toString(),
+                patientName: patient?.name || 'Unknown Patient',
+                patientPhone: patient?.contactNo || 'N/A',
+                date: apiApt.date,
+                time: apiApt.time,
+                status: apiApt.status === 'SCHEDULED' ? 'upcoming' :
+                        apiApt.status === 'COMPLETED' ? 'completed' :
+                        apiApt.status === 'CANCELLED' ? 'cancelled' : 'upcoming',
+                reason: 'Medical Consultation', // Mock reason since backend doesn't have it
+                notes: apiApt.notes
+              }
+            })
+          )
+          setAppointments(transformedAppointments)
+        } else {
+          // No appointments found, set empty array
+          setAppointments([])
+        }
+      } catch (error) {
+        console.error('Failed to fetch appointments:', error)
+        // Fallback to mock data if API fails
+        setAppointments(MOCK_APPOINTMENTS)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchAppointments()
+  }, [])
+
+  const filteredAppointments = appointments.filter(apt => apt.status === viewType)
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'upcoming':
+        return 'bg-blue-50 text-primary border-primary/20'
+      case 'completed':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      case 'cancelled':
+        return 'bg-red-50 text-destructive border-destructive/20'
+      default:
+        return 'bg-secondary text-foreground'
+    }
+  }
+
+  if (loading) {
+    return (
+      <Card className="p-12 text-center">
+        <p className="text-muted-foreground">Loading appointments...</p>
+      </Card>
+    )
+  }
+
+  if (filteredAppointments.length === 0) {
+    return (
+      <Card className="p-12 text-center">
+        <p className="text-muted-foreground">No {viewType} appointments</p>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {filteredAppointments.map(appointment => (
+        <Card
+          key={appointment.id}
+          className="p-6 hover:shadow-md transition-shadow cursor-pointer"
+          onClick={() => setSelectedAppointment(appointment)}
+        >
+          <div className="flex items-start justify-between gap-4">
+            {/* Left Content */}
+            <div className="flex-1 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                  <User className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground">{appointment.patientName}</h3>
+                  <p className="text-sm text-muted-foreground">{appointment.reason}</p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4 text-sm">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Clock className="w-4 h-4 flex-shrink-0" />
+                  <span>{new Date(appointment.date).toLocaleDateString()} at {appointment.time}</span>
+                </div>
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Phone className="w-4 h-4 flex-shrink-0" />
+                  <span>{appointment.patientPhone}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Status Badge */}
+            <div className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(appointment.status)}`}>
+              {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1)}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          {appointment.status === 'upcoming' && (
+            <div className="mt-4 flex gap-2 pt-4 border-t border-border">
+              <Button
+                size="sm"
+                variant="default"
+                className="flex-1 gap-2"
+                onClick={async (e) => {
+                  e.stopPropagation()
+                  try {
+                    const response = await apiClient.updateAppointmentStatus(parseInt(appointment.id), 'COMPLETED')
+                    if (response.data) {
+                      // Refresh appointments
+                      window.location.reload()
+                    } else {
+                      alert(response.error || 'Failed to update appointment')
+                    }
+                  } catch (error) {
+                    console.error('Failed to update appointment:', error)
+                    alert('Failed to update appointment')
+                  }
+                }}
+              >
+                <CheckCircle className="w-4 h-4" />
+                Mark Complete
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={async (e) => {
+                  e.stopPropagation()
+                  try {
+                    const response = await apiClient.updateAppointmentStatus(parseInt(appointment.id), 'CANCELLED')
+                    if (response.data) {
+                      // Refresh appointments
+                      window.location.reload()
+                    } else {
+                      alert(response.error || 'Failed to cancel appointment')
+                    }
+                  } catch (error) {
+                    console.error('Failed to cancel appointment:', error)
+                    alert('Failed to cancel appointment')
+                  }
+                }}
+              >
+                <XCircle className="w-4 h-4" />
+                Cancel
+              </Button>
+            </div>
+          )}
+        </Card>
+      ))}
+
+      {/* Appointment Details Modal */}
+      {selectedAppointment && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <Card className="w-full max-w-md p-6 space-y-4">
+            <h2 className="text-2xl font-bold text-foreground">Appointment Details</h2>
+            
+            <div className="space-y-3 text-sm">
+              <div>
+                <p className="text-muted-foreground">Patient</p>
+                <p className="font-semibold text-foreground">{selectedAppointment.patientName}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Contact</p>
+                <p className="font-semibold text-foreground">{selectedAppointment.patientPhone}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Date & Time</p>
+                <p className="font-semibold text-foreground">
+                  {new Date(selectedAppointment.date).toLocaleDateString()} at {selectedAppointment.time}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Reason for Visit</p>
+                <p className="font-semibold text-foreground">{selectedAppointment.reason}</p>
+              </div>
+              {selectedAppointment.notes && (
+                <div>
+                  <p className="text-muted-foreground">Notes</p>
+                  <p className="font-semibold text-foreground">{selectedAppointment.notes}</p>
+                </div>
+              )}
+            </div>
+
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => setSelectedAppointment(null)}
+            >
+              Close
+            </Button>
+          </Card>
+        </div>
+      )}
+    </div>
+  )
+}

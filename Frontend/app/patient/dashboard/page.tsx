@@ -1,0 +1,100 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { LogOut, Clock, MapPin, Star, Calendar } from 'lucide-react'
+import DoctorsList from '@/components/patient/doctors-list'
+import PatientHeader from '@/components/patient/patient-header'
+import PatientAppointmentsView from '@/components/patient/patient-appointments-view'
+import { auth } from '@/lib/auth'
+
+export default function PatientDashboardPage() {
+  const [selectedDoctor, setSelectedDoctor] = useState<string | null>(null)
+  const [view, setView] = useState<'doctors' | 'appointments'>('doctors')
+  const router = useRouter()
+
+  const handleLogout = () => {
+    auth.logout()
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <PatientHeader onLogout={handleLogout} />
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        <div className="space-y-8">
+          {/* Hero Section */}
+          <div className="bg-gradient-to-r from-primary to-accent rounded-lg p-8 text-white">
+            <h1 className="text-3xl font-bold mb-2">Welcome to HealthCare</h1>
+            <p className="text-primary-foreground/90">
+              Schedule a consultation with our experienced healthcare professionals
+            </p>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex gap-2 border-b border-border mb-6">
+            <button
+              onClick={() => setView('doctors')}
+              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px ${
+                view === 'doctors'
+                  ? 'text-primary border-primary'
+                  : 'text-muted-foreground border-transparent hover:text-foreground'
+              }`}
+            >
+              Book Appointment
+            </button>
+            <button
+              onClick={() => setView('appointments')}
+              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px ${
+                view === 'appointments'
+                  ? 'text-primary border-primary'
+                  : 'text-muted-foreground border-transparent hover:text-foreground'
+              }`}
+            >
+              My Appointments
+            </button>
+          </div>
+
+          {/* Content based on view */}
+          {view === 'doctors' ? (
+            <DoctorsList onSelectDoctor={setSelectedDoctor} selectedDoctor={selectedDoctor} />
+          ) : (
+            <PatientAppointmentsView />
+          )}
+
+          {/* Quick Tips */}
+          <Card className="bg-secondary border border-border p-6 space-y-4">
+            <h3 className="font-semibold text-lg text-foreground">How to Book an Appointment</h3>
+            <div className="grid md:grid-cols-3 gap-4">
+              <div className="flex gap-3">
+                <div className="text-2xl">1</div>
+                <div>
+                  <p className="font-medium text-foreground">Select a Doctor</p>
+                  <p className="text-sm text-muted-foreground">Browse our list of specialized doctors</p>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <div className="text-2xl">2</div>
+                <div>
+                  <p className="font-medium text-foreground">Choose Time Slot</p>
+                  <p className="text-sm text-muted-foreground">Pick an available appointment time</p>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <div className="text-2xl">3</div>
+                <div>
+                  <p className="font-medium text-foreground">Confirm Booking</p>
+                  <p className="text-sm text-muted-foreground">Get instant confirmation</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </main>
+    </div>
+  )
+}
