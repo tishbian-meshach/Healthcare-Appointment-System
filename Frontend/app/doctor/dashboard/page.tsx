@@ -6,12 +6,14 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import DoctorHeader from '@/components/doctor/doctor-header'
 import AppointmentsView from '@/components/doctor/appointments-view'
-import { Calendar, Users, CheckCircle } from 'lucide-react'
+import DoctorReviews from '@/components/patient/doctor-reviews'
+import { Calendar, Users, CheckCircle, MessageSquare } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { apiClient } from '@/lib/api'
 
 export default function DoctorDashboardPage() {
   const router = useRouter()
+  const [view, setView] = useState<'appointments' | 'reviews'>('appointments')
   const [viewType, setViewType] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming')
   const [stats, setStats] = useState([
     { label: 'Today\'s Appointments', value: '0', icon: Calendar, color: 'text-primary' },
@@ -19,6 +21,7 @@ export default function DoctorDashboardPage() {
     { label: 'Completed This Month', value: '0', icon: CheckCircle, color: 'text-emerald-500' },
   ])
   const [doctorName, setDoctorName] = useState('Doctor')
+  const doctorId = parseInt(auth.getUserId() || '0')
 
   const handleLogout = () => {
     auth.logout()
@@ -37,9 +40,10 @@ export default function DoctorDashboardPage() {
             const appointments = appointmentsResponse.data
 
             // Calculate stats
-            const today = new Date().toISOString().split('T')[0]
-            const thisMonth = new Date().getMonth()
-            const thisYear = new Date().getFullYear()
+            const now = new Date()
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+            const thisMonth = now.getMonth()
+            const thisYear = now.getFullYear()
 
             const todaysAppointments = appointments.filter(apt =>
               apt.date === today && apt.status === 'SCHEDULED'
@@ -104,12 +108,14 @@ export default function DoctorDashboardPage() {
             })}
           </div>
 
+          
+
           {/* Appointments Section */}
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-foreground mb-4">Your Appointments</h2>
-              
-              {/* Tab Navigation */}
+
+              {/* Appointment Status Tabs */}
               <div className="flex gap-2 border-b border-border mb-6">
                 {(['upcoming', 'completed', 'cancelled'] as const).map(tab => (
                   <button
@@ -128,6 +134,14 @@ export default function DoctorDashboardPage() {
 
               {/* Appointments View */}
               <AppointmentsView viewType={viewType} />
+            </div>
+          </div>
+
+          {/* Reviews Section */}
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-2xl font-bold text-foreground mb-4">Patient Reviews</h2>
+              <DoctorReviews doctorId={doctorId} />
             </div>
           </div>
         </div>

@@ -10,7 +10,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 @RestController
 @RequestMapping("/api")
-@Tag(name = "Healthcare Services", description = "Unified API endpoints for Doctor, Patient, and Appointment services")
+@Tag(name = "Healthcare Services", description = "Unified API endpoints for all healthcare microservices")
 public class GatewayController {
 
     @Autowired
@@ -149,14 +149,121 @@ public class GatewayController {
     public ResponseEntity<?> updateAppointment(
             @Parameter(description = "Appointment ID") @PathVariable Long id,
             @Parameter(description = "New status") @RequestParam String status) {
-        return proxyToService("appointments-service", "/appointments/update/" + id + "?status=" + status);
+        return proxyToService("appointments-service", "/appointments/update/" + id + "?status=" + status, "PUT");
+    }
+
+    // MEDICAL DETAILS SERVICE ENDPOINTS
+    @GetMapping("/medical-details/patient/{patientId}")
+    @Operation(summary = "Get medical details by patient", description = "Retrieve medical details for a specific patient")
+    public ResponseEntity<?> getMedicalDetailsByPatient(@Parameter(description = "Patient ID") @PathVariable Long patientId) {
+        return proxyToService("medical-details-service", "/medical-details/patient/" + patientId);
+    }
+
+    @PostMapping("/medical-details")
+    @Operation(summary = "Create medical details", description = "Create new medical details record")
+    public ResponseEntity<?> createMedicalDetails(@RequestBody Object medicalData) {
+        return proxyToService("medical-details-service", "/medical-details", medicalData, "POST");
+    }
+
+    @PutMapping("/medical-details/{id}")
+    @Operation(summary = "Update medical details", description = "Update medical details for a specific record")
+    public ResponseEntity<?> updateMedicalDetails(
+            @Parameter(description = "Medical Details ID") @PathVariable Long id,
+            @RequestBody Object medicalData) {
+        return proxyToService("medical-details-service", "/medical-details/" + id, medicalData, "PUT");
+    }
+
+    @DeleteMapping("/medical-details/{id}")
+    @Operation(summary = "Delete medical details", description = "Delete medical details record")
+    public ResponseEntity<?> deleteMedicalDetails(@Parameter(description = "Medical Details ID") @PathVariable Long id) {
+        return proxyToService("medical-details-service", "/medical-details/" + id, "DELETE");
+    }
+
+    // REVIEWS SERVICE ENDPOINTS
+    @GetMapping("/reviews/doctor/{doctorId}")
+    @Operation(summary = "Get reviews by doctor", description = "Retrieve all reviews for a specific doctor")
+    public ResponseEntity<?> getReviewsByDoctor(@Parameter(description = "Doctor ID") @PathVariable Long doctorId) {
+        return proxyToService("reviews-service", "/reviews/doctor/" + doctorId);
+    }
+
+    @PostMapping("/reviews")
+    @Operation(summary = "Create review", description = "Create a new review for a doctor")
+    public ResponseEntity<?> createReview(@RequestBody Object reviewData) {
+        return proxyToService("reviews-service", "/reviews", reviewData);
+    }
+
+    @PutMapping("/reviews/{id}")
+    @Operation(summary = "Update review", description = "Update an existing review")
+    public ResponseEntity<?> updateReview(
+            @Parameter(description = "Review ID") @PathVariable Long id,
+            @RequestBody Object reviewData) {
+        return proxyToService("reviews-service", "/reviews/" + id, reviewData, "PUT");
+    }
+
+    @DeleteMapping("/reviews/{id}")
+    @Operation(summary = "Delete review", description = "Delete a review")
+    public ResponseEntity<?> deleteReview(@Parameter(description = "Review ID") @PathVariable Long id) {
+        return proxyToService("reviews-service", "/reviews/" + id, "DELETE");
+    }
+
+    // NOTIFICATIONS SERVICE ENDPOINTS
+    @GetMapping("/notifications/patient/{patientId}")
+    @Operation(summary = "Get notifications by patient", description = "Retrieve all notifications for a specific patient")
+    public ResponseEntity<?> getNotificationsByPatient(@Parameter(description = "Patient ID") @PathVariable Long patientId) {
+        return proxyToService("notifications-service", "/notifications/patient/" + patientId);
+    }
+
+    @GetMapping("/notifications/doctor/{doctorId}")
+    @Operation(summary = "Get notifications by doctor", description = "Retrieve all notifications for a specific doctor")
+    public ResponseEntity<?> getNotificationsByDoctor(@Parameter(description = "Doctor ID") @PathVariable Long doctorId) {
+        return proxyToService("notifications-service", "/notifications/doctor/" + doctorId);
+    }
+
+    @PostMapping("/notifications/appointment")
+    @Operation(summary = "Create appointment notification", description = "Create a new appointment notification")
+    public ResponseEntity<?> createAppointmentNotification(@RequestBody Object notificationData) {
+        return proxyToService("notifications-service", "/notifications/appointment", notificationData, "POST");
+    }
+
+    @PostMapping("/notifications/email/patient/appointment-confirmation")
+    @Operation(summary = "Send patient appointment confirmation email", description = "Send confirmation email to patient")
+    public ResponseEntity<?> sendPatientAppointmentConfirmation(@RequestBody Object emailData) {
+        return proxyToService("notifications-service", "/notifications/email/patient/appointment-confirmation", emailData, "POST");
+    }
+
+    @PostMapping("/notifications/email/doctor/appointment-confirmation")
+    @Operation(summary = "Send doctor appointment confirmation email", description = "Send confirmation email to doctor")
+    public ResponseEntity<?> sendDoctorAppointmentConfirmation(@RequestBody Object emailData) {
+        return proxyToService("notifications-service", "/notifications/email/doctor/appointment-confirmation", emailData, "POST");
+    }
+
+    @PostMapping("/notifications/email/patient/appointment-completion")
+    @Operation(summary = "Send patient appointment completion email", description = "Send completion email to patient")
+    public ResponseEntity<?> sendPatientAppointmentCompletion(
+            @RequestParam String patientEmail,
+            @RequestParam String patientName,
+            @RequestParam String doctorName,
+            @RequestParam String date,
+            @RequestParam String time) {
+        return proxyToService("notifications-service", "/notifications/email/patient/appointment-completion?patientEmail=" + patientEmail + "&patientName=" + patientName + "&doctorName=" + doctorName + "&date=" + date + "&time=" + time, "POST");
+    }
+
+    @PostMapping("/notifications/email/doctor/appointment-completion")
+    @Operation(summary = "Send doctor appointment completion email", description = "Send completion email to doctor")
+    public ResponseEntity<?> sendDoctorAppointmentCompletion(
+            @RequestParam String doctorEmail,
+            @RequestParam String doctorName,
+            @RequestParam String patientName,
+            @RequestParam String date,
+            @RequestParam String time) {
+        return proxyToService("notifications-service", "/notifications/email/doctor/appointment-completion?doctorEmail=" + doctorEmail + "&doctorName=" + doctorName + "&patientName=" + patientName + "&date=" + date + "&time=" + time, "POST");
     }
 
     private ResponseEntity<?> proxyToService(String serviceName, String path) {
         try {
             Object response = webClientBuilder.build()
                 .get()
-                .uri("lb://" + serviceName + "/api" + path)
+                .uri("lb://" + serviceName + path)
                 .retrieve()
                 .bodyToMono(Object.class)
                 .block();
@@ -172,14 +279,21 @@ public class GatewayController {
             if ("DELETE".equals(method)) {
                 response = webClientBuilder.build()
                     .delete()
-                    .uri("lb://" + serviceName + "/api" + path)
+                    .uri("lb://" + serviceName + path)
+                    .retrieve()
+                    .bodyToMono(Object.class)
+                    .block();
+            } else if ("PUT".equals(method)) {
+                response = webClientBuilder.build()
+                    .put()
+                    .uri("lb://" + serviceName + path)
                     .retrieve()
                     .bodyToMono(Object.class)
                     .block();
             } else {
                 response = webClientBuilder.build()
                     .get()
-                    .uri("lb://" + serviceName + "/api" + path)
+                    .uri("lb://" + serviceName + path)
                     .retrieve()
                     .bodyToMono(Object.class)
                     .block();
@@ -193,12 +307,46 @@ public class GatewayController {
     private ResponseEntity<?> proxyToService(String serviceName, String path, Object body) {
         try {
             Object response = webClientBuilder.build()
-                .put()
-                .uri("lb://" + serviceName + "/api" + path)
+                .post()
+                .uri("lb://" + serviceName + path)
                 .bodyValue(body)
                 .retrieve()
                 .bodyToMono(Object.class)
                 .block();
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Error calling " + serviceName + ": " + e.getMessage());
+        }
+    }
+
+    private ResponseEntity<?> proxyToService(String serviceName, String path, Object body, String method) {
+        try {
+            Object response;
+            if ("PUT".equals(method)) {
+                response = webClientBuilder.build()
+                    .put()
+                    .uri("lb://" + serviceName + path)
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(Object.class)
+                    .block();
+            } else if ("POST".equals(method)) {
+                response = webClientBuilder.build()
+                    .post()
+                    .uri("lb://" + serviceName + path)
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(Object.class)
+                    .block();
+            } else {
+                response = webClientBuilder.build()
+                    .put()
+                    .uri("lb://" + serviceName + path)
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(Object.class)
+                    .block();
+            }
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Error calling " + serviceName + ": " + e.getMessage());

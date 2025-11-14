@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Star, MapPin, Clock, BookOpen } from 'lucide-react'
+import { Star, MapPin, Clock, BookOpen, X, User } from 'lucide-react'
 import DoctorBookingModal from './doctor-booking-modal'
-import { apiClient, Doctor as ApiDoctor } from '@/lib/api'
+import DoctorReviews from './doctor-reviews'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { apiClient, Doctor as ApiDoctor, Review } from '@/lib/api'
 
 interface Doctor {
   id: string
@@ -101,12 +103,15 @@ const MOCK_DOCTORS: Doctor[] = [
 interface DoctorsListProps {
   onSelectDoctor: (doctorId: string) => void
   selectedDoctor: string | null
+  patientId?: number
 }
 
-export default function DoctorsList({ onSelectDoctor, selectedDoctor }: DoctorsListProps) {
+export default function DoctorsList({ onSelectDoctor, selectedDoctor, patientId }: DoctorsListProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedSpecialization, setSelectedSpecialization] = useState<string>('')
   const [bookingDoctor, setBookingDoctor] = useState<Doctor | null>(null)
+  const [reviewsDoctor, setReviewsDoctor] = useState<Doctor | null>(null)
+  const [showReviewsModal, setShowReviewsModal] = useState(false)
   const [doctors, setDoctors] = useState<Doctor[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -118,21 +123,29 @@ export default function DoctorsList({ onSelectDoctor, selectedDoctor }: DoctorsL
           // Transform API doctors to component format with dynamic slot calculation
           const transformedDoctors: Doctor[] = await Promise.all(
             response.data.map(async (apiDoc: ApiDoctor) => {
-              // Calculate available slots for today
-              const today = new Date().toISOString().split('T')[0]
+              // Calculate available slots for today using local date
+              const today = new Date()
+              const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
               const appointmentsResponse = await apiClient.getAppointmentsByDoctor(apiDoc.id)
               const todaysAppointments = appointmentsResponse.data?.filter(
-                apt => apt.date === today && apt.status === 'SCHEDULED'
+                apt => apt.date === todayString && apt.status === 'SCHEDULED'
               ).length || 0
 
               const availableSlots = Math.max(0, apiDoc.maxSlotsPerDay - todaysAppointments)
+
+              // Fetch real rating and review count
+              const ratingResponse = await apiClient.getAverageRating(apiDoc.id)
+              const reviewCountResponse = await apiClient.getReviewCount(apiDoc.id)
+
+              const rating = ratingResponse.data || 0
+              const reviews = reviewCountResponse.data || 0
 
               return {
                 id: apiDoc.id.toString(),
                 name: apiDoc.name,
                 specialization: apiDoc.specialization,
-                rating: 4.5, // Mock rating since backend doesn't have it
-                reviews: Math.floor(Math.random() * 100) + 10, // Mock reviews
+                rating: rating,
+                reviews: reviews,
                 location: apiDoc.hospitalName || 'Medical Center',
                 experience: apiDoc.experience,
                 availableSlots: availableSlots,
@@ -156,6 +169,28 @@ export default function DoctorsList({ onSelectDoctor, selectedDoctor }: DoctorsL
   }, [])
 
   const specializations = Array.from(new Set(doctors.map(d => d.specialization)))
+
+  const handleViewReviews = (doctor: Doctor) => {
+    setReviewsDoctor(doctor)
+    setShowReviewsModal(true)
+  }
+
+  const renderStars = (rating: number) => {
+    return (
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Star
+            key={star}
+            className={`w-4 h-4 ${
+              star <= rating
+                ? 'fill-yellow-400 text-yellow-400'
+                : 'text-gray-300'
+            }`}
+          />
+        ))}
+      </div>
+    )
+  }
 
   const filteredDoctors = doctors.filter(doctor => {
     const matchesSearch = (doctor.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
@@ -220,6 +255,17 @@ export default function DoctorsList({ onSelectDoctor, selectedDoctor }: DoctorsL
                   <span className="font-semibold text-foreground">{doctor.rating}</span>
                 </div>
                 <span className="text-sm text-muted-foreground">({doctor.reviews} reviews)</span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 text-sm text-muted-foreground hover:text-primary"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleViewReviews(doctor)
+                  }}
+                >
+                  View All
+                </Button>
               </div>
 
               {/* Info */}
@@ -266,6 +312,18 @@ export default function DoctorsList({ onSelectDoctor, selectedDoctor }: DoctorsL
           <p className="text-muted-foreground">No doctors found matching your criteria.</p>
         </Card>
       )}
+
+      {/* Reviews Modal */}
+      <Dialog open={showReviewsModal} onOpenChange={setShowReviewsModal}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Reviews for {reviewsDoctor?.name}</DialogTitle>
+          </DialogHeader>
+          {reviewsDoctor && (
+            <DoctorReviews doctorId={parseInt(reviewsDoctor.id)} patientId={patientId} />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Booking Modal */}
       {bookingDoctor && (

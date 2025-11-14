@@ -203,6 +203,49 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                   try {
                     const response = await apiClient.updateAppointmentStatus(parseInt(appointment.id), 'COMPLETED')
                     if (response.data) {
+                      // Send notification to patient
+                      try {
+                        const doctorId = localStorage.getItem('userId')
+                        if (doctorId) {
+                          // Get patient details
+                          const patientResponse = await apiClient.getPatientById(response.data.patientId)
+                          const patient = patientResponse.data
+
+                          // Get doctor details
+                          const doctorResponse = await apiClient.getDoctorById(parseInt(doctorId))
+                          const doctor = doctorResponse.data
+
+                          if (patient && doctor) {
+                            const formattedDate = new Date(appointment.date).toLocaleDateString('en-US', {
+                              weekday: 'long',
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric'
+                            })
+
+                            // Create notification for patient
+                            await apiClient.createGeneralNotification({
+                              patientId: patient.id,
+                              doctorId: parseInt(doctorId),
+                              userType: 'PATIENT',
+                              title: 'Appointment Completed',
+                              message: `Your appointment with Dr. ${doctor.name} on ${formattedDate} at ${appointment.time} has been marked as completed.`
+                            })
+
+                            // Send completion email to patient
+                            await apiClient.sendPatientAppointmentCompletionEmail({
+                              patientEmail: patient.email,
+                              patientName: patient.name,
+                              doctorName: doctor.name,
+                              date: formattedDate,
+                              time: appointment.time
+                            })
+                          }
+                        }
+                      } catch (notificationError) {
+                        console.error('Failed to send completion notification:', notificationError)
+                      }
+
                       // Refresh appointments
                       window.location.reload()
                     } else {
@@ -226,6 +269,49 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                   try {
                     const response = await apiClient.updateAppointmentStatus(parseInt(appointment.id), 'CANCELLED')
                     if (response.data) {
+                      // Send notification and email to patient
+                      try {
+                        const doctorId = localStorage.getItem('userId')
+                        if (doctorId) {
+                          // Get patient details
+                          const patientResponse = await apiClient.getPatientById(response.data.patientId)
+                          const patient = patientResponse.data
+
+                          // Get doctor details
+                          const doctorResponse = await apiClient.getDoctorById(parseInt(doctorId))
+                          const doctor = doctorResponse.data
+
+                          if (patient && doctor) {
+                            const formattedDate = new Date(appointment.date).toLocaleDateString('en-US', {
+                              weekday: 'long',
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric'
+                            })
+
+                            // Create notification for patient
+                            await apiClient.createGeneralNotification({
+                              patientId: patient.id,
+                              doctorId: parseInt(doctorId),
+                              userType: 'PATIENT',
+                              title: 'Appointment Cancelled',
+                              message: `Your appointment with Dr. ${doctor.name} on ${formattedDate} at ${appointment.time} has been cancelled.`
+                            })
+
+                            // Send cancellation email to patient
+                            await apiClient.sendPatientAppointmentCancellationEmail({
+                              patientEmail: patient.email,
+                              patientName: patient.name,
+                              doctorName: doctor.name,
+                              date: formattedDate,
+                              time: appointment.time
+                            })
+                          }
+                        }
+                      } catch (notificationError) {
+                        console.error('Failed to send cancellation notification:', notificationError)
+                      }
+
                       // Refresh appointments
                       window.location.reload()
                     } else {

@@ -16,36 +16,26 @@ spring:
               uri: lb://doctors-service
               predicates:
                 - Path=/doctors/**
-              filters:
-                - RewritePath=/doctors/(?<segment>.*), /doctors/${segment}
             - id: patients-service
               uri: lb://patients-service
               predicates:
                 - Path=/patients/**
-              filters:
-                - RewritePath=/patients/(?<segment>.*), /patients/${segment}
             - id: appointments-service
               uri: lb://appointments-service
               predicates:
                 - Path=/appointments/**
-              filters:
-                - RewritePath=/appointments/(?<segment>.*), /appointments/${segment}
-            - id: swagger-ui
-              uri: http://localhost:8080
+            - id: medical-details-service
+              uri: lb://medical-details-service
               predicates:
-                - Path=/swagger-ui/**
-            - id: webjars
-              uri: http://localhost:8080
+                - Path=/medical-details/**
+            - id: reviews-service
+              uri: lb://reviews-service
               predicates:
-                - Path=/webjars/**
-            - id: swagger-resources
-              uri: http://localhost:8080
+                - Path=/reviews/**
+            - id: notifications-service
+              uri: lb://notifications-service
               predicates:
-                - Path=/swagger-resources/**
-            - id: v3-api-docs
-              uri: http://localhost:8080
-              predicates:
-                - Path=/v3/api-docs/**
+                - Path=/notifications/**
           globalcors:
             cors-configurations:
               '[/**]':

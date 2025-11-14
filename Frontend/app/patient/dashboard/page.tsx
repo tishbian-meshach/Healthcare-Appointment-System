@@ -4,16 +4,19 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { LogOut, Clock, MapPin, Star, Calendar } from 'lucide-react'
+import { LogOut, Clock, MapPin, Star, Calendar, Bell, Heart } from 'lucide-react'
 import DoctorsList from '@/components/patient/doctors-list'
 import PatientHeader from '@/components/patient/patient-header'
 import PatientAppointmentsView from '@/components/patient/patient-appointments-view'
+import NotificationsList from '@/components/notifications/notifications-list'
+import MedicalDetailsForm from '@/components/patient/medical-details-form'
 import { auth } from '@/lib/auth'
 
 export default function PatientDashboardPage() {
   const [selectedDoctor, setSelectedDoctor] = useState<string | null>(null)
-  const [view, setView] = useState<'doctors' | 'appointments'>('doctors')
+  const [view, setView] = useState<'doctors' | 'appointments' | 'notifications' | 'medical'>('doctors')
   const router = useRouter()
+  const patientId = parseInt(auth.getUserId() || '0')
 
   const handleLogout = () => {
     auth.logout()
@@ -36,10 +39,10 @@ export default function PatientDashboardPage() {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex gap-2 border-b border-border mb-6">
+          <div className="flex gap-2 border-b border-border mb-6 overflow-x-auto">
             <button
               onClick={() => setView('doctors')}
-              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px ${
+              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px whitespace-nowrap ${
                 view === 'doctors'
                   ? 'text-primary border-primary'
                   : 'text-muted-foreground border-transparent hover:text-foreground'
@@ -49,7 +52,7 @@ export default function PatientDashboardPage() {
             </button>
             <button
               onClick={() => setView('appointments')}
-              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px ${
+              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px whitespace-nowrap ${
                 view === 'appointments'
                   ? 'text-primary border-primary'
                   : 'text-muted-foreground border-transparent hover:text-foreground'
@@ -57,14 +60,27 @@ export default function PatientDashboardPage() {
             >
               My Appointments
             </button>
+            <button
+              onClick={() => setView('medical')}
+              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px whitespace-nowrap ${
+                view === 'medical'
+                  ? 'text-primary border-primary'
+                  : 'text-muted-foreground border-transparent hover:text-foreground'
+              }`}
+            >
+              <Heart className="w-4 h-4 inline mr-1" />
+              Medical Details
+            </button>
           </div>
 
           {/* Content based on view */}
           {view === 'doctors' ? (
-            <DoctorsList onSelectDoctor={setSelectedDoctor} selectedDoctor={selectedDoctor} />
-          ) : (
+            <DoctorsList onSelectDoctor={setSelectedDoctor} selectedDoctor={selectedDoctor} patientId={patientId} />
+          ) : view === 'appointments' ? (
             <PatientAppointmentsView />
-          )}
+          ) : view === 'medical' ? (
+            <MedicalDetailsForm patientId={patientId} />
+          ) : null}
 
           {/* Quick Tips */}
           <Card className="bg-secondary border border-border p-6 space-y-4">

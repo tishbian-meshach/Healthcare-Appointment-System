@@ -85,10 +85,7 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
           </Link>
 
           <div className="flex items-center gap-4">
-            <button className="p-2 hover:bg-secondary rounded-lg transition-colors text-foreground relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full"></span>
-            </button>
+            
             <button
               onClick={handleProfileClick}
               className="p-2 hover:bg-secondary rounded-lg transition-colors text-foreground"

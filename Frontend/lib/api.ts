@@ -20,12 +20,18 @@ class ApiClient {
       const url = `${this.baseURL}${endpoint}`
       const token = localStorage.getItem('token')
 
+      const headers: any = {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...options.headers,
+      }
+
+      // Don't set Content-Type for FormData
+      if (!(options.body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json'
+      }
+
       const config: RequestInit = {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token && { Authorization: `Bearer ${token}` }),
-          ...options.headers,
-        },
+        headers,
         ...options,
       }
 
@@ -80,6 +86,10 @@ class ApiClient {
 
   async getAllDoctors() {
     return this.request<Doctor[]>('/doctors')
+  }
+
+  async getDoctorById(id: number) {
+    return this.request<Doctor>('/doctors/' + id)
   }
 
   async updateDoctorAvailability(id: number, availability: string) {
@@ -160,6 +170,256 @@ class ApiClient {
       method: 'PUT',
     })
   }
+
+  // Reviews APIs
+  async getReviewsByDoctor(doctorId: number) {
+    return this.request<Review[]>('/reviews/doctor/' + doctorId)
+  }
+
+  async getReviewsByPatient(patientId: number) {
+    return this.request<Review[]>('/reviews/patient/' + patientId)
+  }
+
+  async createReview(review: {
+    patientId: number
+    doctorId: number
+    rating: number
+    comment?: string
+    createdAt?: string
+  }) {
+    return this.request<Review>('/reviews', {
+      method: 'POST',
+      body: JSON.stringify(review),
+    })
+  }
+
+  async updateReview(id: number, review: Partial<Review>) {
+    return this.request<Review>('/reviews/' + id, {
+      method: 'PUT',
+      body: JSON.stringify(review),
+    })
+  }
+
+  async deleteReview(id: number) {
+    return this.request<void>('/reviews/' + id, {
+      method: 'DELETE',
+    })
+  }
+
+  async getAverageRating(doctorId: number) {
+    return this.request<number>('/reviews/doctor/' + doctorId + '/rating')
+  }
+
+  async getReviewCount(doctorId: number) {
+    return this.request<number>('/reviews/doctor/' + doctorId + '/count')
+  }
+
+  // Notifications APIs
+  async getNotificationsByPatient(patientId: number) {
+    return this.request<Notification[]>('/notifications/patient/' + patientId)
+  }
+
+  async getNotificationsByDoctor(doctorId: number) {
+    return this.request<Notification[]>('/notifications/doctor/' + doctorId)
+  }
+
+  async getUnreadNotificationsByPatient(patientId: number) {
+    return this.request<Notification[]>('/notifications/patient/' + patientId + '/unread')
+  }
+
+  async getUnreadNotificationsByDoctor(doctorId: number) {
+    return this.request<Notification[]>('/notifications/doctor/' + doctorId + '/unread')
+  }
+
+  async getUnreadCountByPatient(patientId: number) {
+    return this.request<number>('/notifications/patient/' + patientId + '/count')
+  }
+
+  async getUnreadCountByDoctor(doctorId: number) {
+    return this.request<number>('/notifications/doctor/' + doctorId + '/count')
+  }
+
+  async markAllAsReadByPatient(patientId: number) {
+    return this.request<void>('/notifications/patient/' + patientId + '/read-all', {
+      method: 'PUT',
+    })
+  }
+
+  async markAllAsReadByDoctor(doctorId: number) {
+    return this.request<void>('/notifications/doctor/' + doctorId + '/read-all', {
+      method: 'PUT',
+    })
+  }
+
+  async markNotificationAsRead(id: number) {
+    return this.request<Notification>('/notifications/' + id + '/read', {
+      method: 'PUT',
+    })
+  }
+
+  async createAppointmentNotification(notification: {
+    patientId: number
+    doctorId: number
+    userType: string
+    title: string
+    message: string
+  }) {
+    const formData = new FormData()
+    formData.append('patientId', notification.patientId.toString())
+    formData.append('doctorId', notification.doctorId.toString())
+    formData.append('userType', notification.userType)
+    formData.append('title', notification.title)
+    formData.append('message', notification.message)
+
+    return this.request<Notification>('/notifications/appointment', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  async createGeneralNotification(notification: {
+    patientId: number
+    doctorId: number
+    userType: string
+    title: string
+    message: string
+  }) {
+    const formData = new FormData()
+    formData.append('patientId', notification.patientId.toString())
+    formData.append('doctorId', notification.doctorId.toString())
+    formData.append('userType', notification.userType)
+    formData.append('title', notification.title)
+    formData.append('message', notification.message)
+
+    return this.request<Notification>('/notifications/general', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  async sendPatientAppointmentConfirmationEmail(params: {
+    patientEmail: string
+    patientName: string
+    doctorName: string
+    date: string
+    time: string
+  }) {
+    const formData = new FormData()
+    formData.append('patientEmail', params.patientEmail)
+    formData.append('patientName', params.patientName)
+    formData.append('doctorName', params.doctorName)
+    formData.append('date', params.date)
+    formData.append('time', params.time)
+
+    return this.request<string>('/notifications/email/patient/appointment-confirmation', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  async sendDoctorAppointmentConfirmationEmail(params: {
+    doctorEmail: string
+    doctorName: string
+    patientName: string
+    date: string
+    time: string
+  }) {
+    const formData = new FormData()
+    formData.append('doctorEmail', params.doctorEmail)
+    formData.append('doctorName', params.doctorName)
+    formData.append('patientName', params.patientName)
+    formData.append('date', params.date)
+    formData.append('time', params.time)
+
+    return this.request<string>('/notifications/email/doctor/appointment-confirmation', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  async sendPatientAppointmentCancellationEmail(params: {
+    patientEmail: string
+    patientName: string
+    doctorName: string
+    date: string
+    time: string
+  }) {
+    const formData = new FormData()
+    formData.append('patientEmail', params.patientEmail)
+    formData.append('patientName', params.patientName)
+    formData.append('doctorName', params.doctorName)
+    formData.append('date', params.date)
+    formData.append('time', params.time)
+
+    return this.request<string>('/notifications/email/patient/appointment-cancellation', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  async sendPatientAppointmentCompletionEmail(params: {
+    patientEmail: string
+    patientName: string
+    doctorName: string
+    date: string
+    time: string
+  }) {
+    const formData = new FormData()
+    formData.append('patientEmail', params.patientEmail)
+    formData.append('patientName', params.patientName)
+    formData.append('doctorName', params.doctorName)
+    formData.append('date', params.date)
+    formData.append('time', params.time)
+
+    return this.request<string>('/notifications/email/patient/appointment-completion', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  // Medical Details APIs
+  async getMedicalDetailsByPatient(patientId: number) {
+    return this.request<MedicalDetails>('/medical-details/patient/' + patientId)
+  }
+
+  async createMedicalDetails(medicalDetails: {
+    patientId: number
+    bloodGroup?: string
+    allergies?: string
+    medicalHistory?: string
+    height?: number
+    weight?: number
+    emergencyContact?: string
+    emergencyPhone?: string
+    chronicConditions?: string
+    currentMedications?: string
+    insuranceProvider?: string
+    insuranceNumber?: string
+  }) {
+    return this.request<MedicalDetails>('/medical-details', {
+      method: 'POST',
+      body: JSON.stringify(medicalDetails),
+    })
+  }
+
+  async updateMedicalDetails(id: number, medicalDetails: Partial<MedicalDetails>) {
+    return this.request<MedicalDetails>('/medical-details/' + id, {
+      method: 'PUT',
+      body: JSON.stringify(medicalDetails),
+    })
+  }
+
+  async deleteMedicalDetails(id: number) {
+    return this.request<void>('/medical-details/' + id, {
+      method: 'DELETE',
+    })
+  }
 }
 
 // Types
@@ -201,6 +461,45 @@ export interface Appointment {
   time: string
   status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED'
   notes?: string
+}
+
+export interface Review {
+  id: number
+  patientId: number
+  doctorId: number
+  rating: number
+  comment?: string
+  createdAt: string
+}
+
+export interface Notification {
+  id: number
+  patientId: number
+  doctorId: number
+  userType: 'PATIENT' | 'DOCTOR'
+  type: 'APPOINTMENT' | 'REMINDER' | 'GENERAL'
+  title: string
+  message: string
+  status: 'SENT' | 'READ' | 'UNREAD'
+  createdAt: string
+  sentAt?: string
+  readAt?: string
+}
+
+export interface MedicalDetails {
+  id: number
+  patientId: number
+  bloodGroup?: string
+  allergies?: string
+  medicalHistory?: string
+  height?: number
+  weight?: number
+  emergencyContact?: string
+  emergencyPhone?: string
+  chronicConditions?: string
+  currentMedications?: string
+  insuranceProvider?: string
+  insuranceNumber?: string
 }
 
 export const apiClient = new ApiClient(API_BASE_URL)

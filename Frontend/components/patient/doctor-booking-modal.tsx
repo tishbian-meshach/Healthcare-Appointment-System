@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { X } from 'lucide-react'
+import { Calendar } from '@/components/ui/calendar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { X, CalendarIcon } from 'lucide-react'
 import { apiClient } from '@/lib/api'
 
 interface Doctor {
@@ -20,23 +22,22 @@ interface DoctorBookingModalProps {
 }
 
 export default function DoctorBookingModal({ doctor, onClose, onConfirm }: DoctorBookingModalProps) {
-  const [selectedDate, setSelectedDate] = useState<string>('')
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined)
   const [selectedTime, setSelectedTime] = useState<string>('')
   const [notes, setNotes] = useState('')
   const [availableSlotsForDate, setAvailableSlotsForDate] = useState<number | null>(null)
   const [doctorMaxSlots, setDoctorMaxSlots] = useState<number>(0)
   const [bookedAppointments, setBookedAppointments] = useState<any[]>([])
   const [bookedTimesForDate, setBookedTimesForDate] = useState<string[]>([])
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  const [bookingLoading, setBookingLoading] = useState(false)
 
-  // Generate available dates (next 7 days)
-  const generateDates = () => {
-    const dates = []
-    for (let i = 1; i <= 7; i++) {
-      const date = new Date()
-      date.setDate(date.getDate() + i)
-      dates.push(date.toISOString().split('T')[0])
-    }
-    return dates
+  // Helper function to convert Date to local date string
+  const dateToLocalString = (date: Date): string => {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
   }
 
   // Generate available time slots
@@ -53,13 +54,12 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
     { label: '04:30 PM', value: '16:30' }
   ]
 
-  const availableDates = generateDates()
-
-  const handleDateChange = async (date: string) => {
+  const handleDateChange = async (date: Date | undefined) => {
     setSelectedDate(date)
     setSelectedTime('') // Reset time when date changes
 
     if (date) {
+      const dateString = dateToLocalString(date)
       try {
         // Get doctor's max slots
         const doctorsResponse = await apiClient.getAllDoctors()
@@ -74,7 +74,7 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
 
           // Filter appointments for selected date
           const dateAppointments = allAppointments.filter(
-            apt => apt.date === date && apt.status === 'SCHEDULED'
+            apt => apt.date === dateString && apt.status === 'SCHEDULED'
           )
 
           // Calculate available slots
@@ -98,6 +98,7 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
 
   const handleConfirm = async () => {
     if (selectedDate && selectedTime) {
+      setBookingLoading(true)
       try {
         const userId = localStorage.getItem('userId')
         if (!userId) {
@@ -106,9 +107,10 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
         }
 
         // Check if slots are available for the selected date
+        const dateString = dateToLocalString(selectedDate!)
         const appointmentsResponse = await apiClient.getAppointmentsByDoctor(parseInt(doctor.id))
         const selectedDateAppointments = appointmentsResponse.data?.filter(
-          apt => apt.date === selectedDate && apt.status === 'SCHEDULED'
+          apt => apt.date === dateString && apt.status === 'SCHEDULED'
         ).length || 0
 
         // Get doctor's max slots (we need to fetch doctor data to get maxSlotsPerDay)
@@ -128,7 +130,7 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
         const appointmentData = {
           patientId: parseInt(userId),
           doctorId: parseInt(doctor.id),
-          date: selectedDate,
+          date: dateToLocalString(selectedDate!),
           time: selectedTime + ':00', // Already in HH:mm format, add seconds
           notes: notes || undefined
         }
@@ -136,6 +138,71 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
         const response = await apiClient.bookAppointment(appointmentData)
 
         if (response.data) {
+          // Send notifications and emails
+          try {
+            // Get patient details
+            const patientResponse = await apiClient.getPatientById(parseInt(userId))
+            const patient = patientResponse.data
+
+            // Get doctor details
+            const doctorResponse = await apiClient.getDoctorById(parseInt(doctor.id))
+            const doctorDetails = doctorResponse.data
+
+            if (patient && doctorDetails) {
+              const formattedDate = selectedDate!.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              })
+
+              // Convert time to 12-hour format
+              const [hours, minutes] = selectedTime.split(':').map(Number)
+              const period = hours >= 12 ? 'PM' : 'AM'
+              const displayHours = hours % 12 || 12
+              const formattedTime = `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`
+
+              // Create notification for patient
+              await apiClient.createAppointmentNotification({
+                patientId: patient.id,
+                doctorId: doctorDetails.id,
+                userType: 'PATIENT',
+                title: 'Appointment Confirmed',
+                message: `Your appointment with Dr. ${doctorDetails.name} is confirmed for ${formattedDate} at ${formattedTime}`
+              })
+
+              // Create notification for doctor
+              await apiClient.createAppointmentNotification({
+                patientId: patient.id,
+                doctorId: doctorDetails.id,
+                userType: 'DOCTOR',
+                title: 'New Appointment',
+                message: `New appointment with ${patient.name} scheduled for ${formattedDate} at ${formattedTime}`
+              })
+
+              // Send email to patient
+              await apiClient.sendPatientAppointmentConfirmationEmail({
+                patientEmail: patient.email,
+                patientName: patient.name,
+                doctorName: doctorDetails.name,
+                date: formattedDate,
+                time: formattedTime
+              })
+
+              // Send email to doctor
+              await apiClient.sendDoctorAppointmentConfirmationEmail({
+                doctorEmail: doctorDetails.email,
+                doctorName: doctorDetails.name,
+                patientName: patient.name,
+                date: formattedDate,
+                time: formattedTime
+              })
+            }
+          } catch (notificationError) {
+            console.error('Failed to send notifications:', notificationError)
+            // Don't fail the booking if notifications fail
+          }
+
           alert('Appointment booked successfully!')
           onConfirm()
         } else {
@@ -144,6 +211,8 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
       } catch (error) {
         console.error('Booking failed:', error)
         alert('Failed to book appointment. Please try again.')
+      } finally {
+        setBookingLoading(false)
       }
     }
   }
@@ -170,23 +239,38 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
           {/* Date Selection */}
           <div className="space-y-2">
             <label className="text-sm font-medium text-foreground">Select Date</label>
-            <select
-              value={selectedDate}
-              onChange={(e) => handleDateChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="">Choose a date...</option>
-              {availableDates.map(date => (
-                <option key={date} value={date}>
-                  {new Date(date).toLocaleDateString('en-US', { 
-                    weekday: 'short', 
-                    year: 'numeric', 
-                    month: 'short', 
-                    day: 'numeric' 
-                  })}
-                </option>
-              ))}
-            </select>
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full justify-start text-left font-normal"
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {selectedDate ? (
+                    selectedDate.toLocaleDateString('en-US', {
+                      weekday: 'short',
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric'
+                    })
+                  ) : (
+                    <span>Pick a date</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={(date) => {
+                    handleDateChange(date)
+                    setCalendarOpen(false)
+                  }}
+                  disabled={(date) => date < new Date() || date < new Date("1900-01-01")}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Time Selection */}
@@ -278,9 +362,9 @@ export default function DoctorBookingModal({ doctor, onClose, onConfirm }: Docto
           <Button
             className="flex-1"
             onClick={handleConfirm}
-            disabled={!selectedDate || !selectedTime || availableSlotsForDate === 0}
+            disabled={!selectedDate || !selectedTime || availableSlotsForDate === 0 || bookingLoading}
           >
-            Confirm Booking
+            {bookingLoading ? 'Booking...' : 'Confirm Booking'}
           </Button>
         </div>
       </Card>
