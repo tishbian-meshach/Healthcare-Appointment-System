@@ -4,17 +4,18 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { LogOut, Clock, MapPin, Star, Calendar, Bell, Heart } from 'lucide-react'
+import { LogOut, Clock, MapPin, Star, Calendar, Bell, Heart, CreditCard } from 'lucide-react'
 import DoctorsList from '@/components/patient/doctors-list'
 import PatientHeader from '@/components/patient/patient-header'
 import PatientAppointmentsView from '@/components/patient/patient-appointments-view'
+import PatientTransactionsView from '@/components/patient/patient-transactions-view'
 import NotificationsList from '@/components/notifications/notifications-list'
 import MedicalDetailsForm from '@/components/patient/medical-details-form'
 import { auth } from '@/lib/auth'
 
 export default function PatientDashboardPage() {
   const [selectedDoctor, setSelectedDoctor] = useState<string | null>(null)
-  const [view, setView] = useState<'doctors' | 'appointments' | 'notifications' | 'medical'>('doctors')
+  const [view, setView] = useState<'doctors' | 'appointments' | 'transactions' | 'notifications' | 'medical'>('doctors')
   const router = useRouter()
   const patientId = parseInt(auth.getUserId() || '0')
 
@@ -61,6 +62,17 @@ export default function PatientDashboardPage() {
               My Appointments
             </button>
             <button
+              onClick={() => setView('transactions')}
+              className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px whitespace-nowrap ${
+                view === 'transactions'
+                  ? 'text-primary border-primary'
+                  : 'text-muted-foreground border-transparent hover:text-foreground'
+              }`}
+            >
+              <CreditCard className="w-4 h-4 inline mr-1" />
+              Transactions
+            </button>
+            <button
               onClick={() => setView('medical')}
               className={`px-6 py-3 font-medium text-sm transition-colors border-b-2 -mb-px whitespace-nowrap ${
                 view === 'medical'
@@ -78,6 +90,8 @@ export default function PatientDashboardPage() {
             <DoctorsList onSelectDoctor={setSelectedDoctor} selectedDoctor={selectedDoctor} patientId={patientId} />
           ) : view === 'appointments' ? (
             <PatientAppointmentsView />
+          ) : view === 'transactions' ? (
+            <PatientTransactionsView patientId={patientId} />
           ) : view === 'medical' ? (
             <MedicalDetailsForm patientId={patientId} />
           ) : null}

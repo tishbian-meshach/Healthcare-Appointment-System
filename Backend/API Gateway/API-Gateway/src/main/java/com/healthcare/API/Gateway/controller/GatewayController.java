@@ -259,6 +259,49 @@ public class GatewayController {
         return proxyToService("notifications-service", "/notifications/email/doctor/appointment-completion?doctorEmail=" + doctorEmail + "&doctorName=" + doctorName + "&patientName=" + patientName + "&date=" + date + "&time=" + time, "POST");
     }
 
+    // PAYMENT SERVICE ENDPOINTS
+    @PostMapping("/payments/create-intent")
+    @Operation(summary = "Create payment intent", description = "Create a new payment intent for doctor consultation")
+    public ResponseEntity<?> createPaymentIntent(@RequestBody Object paymentData) {
+        return proxyToService("payment-service", "/payments/create-intent", paymentData);
+    }
+
+    @PostMapping("/payments/confirm/{paymentIntentId}")
+    @Operation(summary = "Confirm payment", description = "Confirm a payment after successful Stripe payment")
+    public ResponseEntity<?> confirmPayment(@Parameter(description = "Stripe Payment Intent ID") @PathVariable String paymentIntentId) {
+        return proxyToService("payment-service", "/payments/confirm/" + paymentIntentId, "POST");
+    }
+
+    @GetMapping("/payments/{id}")
+    @Operation(summary = "Get payment by ID", description = "Retrieve payment details by ID")
+    public ResponseEntity<?> getPaymentById(@Parameter(description = "Payment ID") @PathVariable Long id) {
+        return proxyToService("payment-service", "/payments/" + id);
+    }
+
+    @GetMapping("/payments/patient/{patientId}")
+    @Operation(summary = "Get payments by patient", description = "Get all payments for a specific patient")
+    public ResponseEntity<?> getPaymentsByPatient(@Parameter(description = "Patient ID") @PathVariable Long patientId) {
+        return proxyToService("payment-service", "/payments/patient/" + patientId);
+    }
+
+    @GetMapping("/payments/doctor/{doctorId}")
+    @Operation(summary = "Get payments by doctor", description = "Get all payments for a specific doctor")
+    public ResponseEntity<?> getPaymentsByDoctor(@Parameter(description = "Doctor ID") @PathVariable Long doctorId) {
+        return proxyToService("payment-service", "/payments/doctor/" + doctorId);
+    }
+
+    @GetMapping("/payments/status/{status}")
+    @Operation(summary = "Get payments by status", description = "Get payments filtered by status")
+    public ResponseEntity<?> getPaymentsByStatus(@Parameter(description = "Payment Status") @PathVariable String status) {
+        return proxyToService("payment-service", "/payments/status/" + status);
+    }
+
+    @PostMapping("/payments/{id}/refund")
+    @Operation(summary = "Refund payment", description = "Refund a completed payment")
+    public ResponseEntity<?> refundPayment(@Parameter(description = "Payment ID") @PathVariable Long id) {
+        return proxyToService("payment-service", "/payments/" + id + "/refund", "POST");
+    }
+
     private ResponseEntity<?> proxyToService(String serviceName, String path) {
         try {
             Object response = webClientBuilder.build()

@@ -420,6 +420,30 @@ class ApiClient {
       method: 'DELETE',
     })
   }
+
+  // Payment APIs
+  async createPaymentIntent(patientId: number, doctorId: number, amount: number) {
+    const formData = new FormData()
+    formData.append('patientId', patientId.toString())
+    formData.append('doctorId', doctorId.toString())
+    formData.append('amount', amount.toString())
+
+    return this.request<Payment>('/payments/create-intent', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  async confirmPayment(paymentIntentId: string) {
+    return this.request<Payment>('/payments/confirm/' + paymentIntentId, {
+      method: 'POST',
+    })
+  }
+
+  async getPaymentsByPatient(patientId: number) {
+    return this.request<Payment[]>('/payments/patient/' + patientId)
+  }
 }
 
 // Types
@@ -500,6 +524,20 @@ export interface MedicalDetails {
   currentMedications?: string
   insuranceProvider?: string
   insuranceNumber?: string
+}
+
+export interface Payment {
+  id: number
+  patientId: number
+  doctorId: number
+  amount: number
+  currency: string
+  status: string
+  stripePaymentIntentId?: string
+  clientSecret?: string
+  stripeChargeId?: string
+  createdAt: string
+  updatedAt?: string
 }
 
 export const apiClient = new ApiClient(API_BASE_URL)

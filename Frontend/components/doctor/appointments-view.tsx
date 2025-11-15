@@ -3,18 +3,20 @@
 import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Clock, User, MapPin, Phone, CheckCircle, XCircle } from 'lucide-react'
-import { apiClient, Appointment as ApiAppointment } from '@/lib/api'
+import { Clock, User, MapPin, Phone, CheckCircle, XCircle, FileText } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { apiClient, Appointment as ApiAppointment, MedicalDetails } from '@/lib/api'
 
 interface Appointment {
-  id: string
-  patientName: string
-  patientPhone: string
-  date: string
-  time: string
-  status: 'upcoming' | 'completed' | 'cancelled'
-  reason: string
-  notes?: string
+   id: string
+   patientId: number
+   patientName: string
+   patientPhone: string
+   date: string
+   time: string
+   status: 'upcoming' | 'completed' | 'cancelled'
+   reason: string
+   notes?: string
 }
 
 interface Patient {
@@ -28,6 +30,7 @@ interface Patient {
 const MOCK_APPOINTMENTS: Appointment[] = [
   {
     id: '1',
+    patientId: 1,
     patientName: 'John Smith',
     patientPhone: '+1 (555) 123-4567',
     date: '2025-11-15',
@@ -38,6 +41,7 @@ const MOCK_APPOINTMENTS: Appointment[] = [
   },
   {
     id: '2',
+    patientId: 2,
     patientName: 'Sarah Davis',
     patientPhone: '+1 (555) 234-5678',
     date: '2025-11-15',
@@ -48,6 +52,7 @@ const MOCK_APPOINTMENTS: Appointment[] = [
   },
   {
     id: '3',
+    patientId: 3,
     patientName: 'Michael Brown',
     patientPhone: '+1 (555) 345-6789',
     date: '2025-11-14',
@@ -57,6 +62,7 @@ const MOCK_APPOINTMENTS: Appointment[] = [
   },
   {
     id: '4',
+    patientId: 4,
     patientName: 'Emily Wilson',
     patientPhone: '+1 (555) 456-7890',
     date: '2025-11-13',
@@ -71,9 +77,13 @@ interface AppointmentsViewProps {
 }
 
 export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
-  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
-  const [appointments, setAppointments] = useState<Appointment[]>([])
-  const [loading, setLoading] = useState(true)
+   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
+   const [medicalDetailsAppointment, setMedicalDetailsAppointment] = useState<Appointment | null>(null)
+   const [medicalDetails, setMedicalDetails] = useState<MedicalDetails | null>(null)
+   const [medicalDetailsLoading, setMedicalDetailsLoading] = useState(false)
+   const [showMedicalDetailsDialog, setShowMedicalDetailsDialog] = useState(false)
+   const [appointments, setAppointments] = useState<Appointment[]>([])
+   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetchAppointments = async () => {
@@ -92,6 +102,7 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
 
               return {
                 id: apiApt.id.toString(),
+                patientId: apiApt.patientId,
                 patientName: patient?.name || 'Unknown Patient',
                 patientPhone: patient?.contactNo || 'N/A',
                 date: apiApt.date,
@@ -120,6 +131,25 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
 
     fetchAppointments()
   }, [])
+
+  const handleViewMedicalDetails = async (appointment: Appointment) => {
+    setMedicalDetailsAppointment(appointment)
+    setMedicalDetailsLoading(true)
+    setShowMedicalDetailsDialog(true)
+    try {
+      const response = await apiClient.getMedicalDetailsByPatient(appointment.patientId)
+      if (response.data) {
+        setMedicalDetails(response.data)
+      } else {
+        setMedicalDetails(null)
+      }
+    } catch (error) {
+      console.error('Failed to fetch medical details:', error)
+      setMedicalDetails(null)
+    } finally {
+      setMedicalDetailsLoading(false)
+    }
+  }
 
   const filteredAppointments = appointments.filter(apt => apt.status === viewType)
 
@@ -181,6 +211,19 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Phone className="w-4 h-4 flex-shrink-0" />
                   <span>{appointment.patientPhone}</span>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleViewMedicalDetails(appointment)
+                    }}
+                  >
+                    <FileText className="w-4 h-4 mr-1" />
+                    Medical Details
+                  </Button>
                 </div>
               </div>
             </div>
@@ -330,6 +373,65 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
           )}
         </Card>
       ))}
+
+      {/* Medical Details Dialog */}
+      <Dialog open={showMedicalDetailsDialog} onOpenChange={setShowMedicalDetailsDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Medical Details - {medicalDetailsAppointment?.patientName}</DialogTitle>
+          </DialogHeader>
+          {medicalDetailsLoading ? (
+            <p className="text-center text-muted-foreground">Loading medical details...</p>
+          ) : medicalDetails ? (
+            <div className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Blood Group</label>
+                  <p className="text-foreground">{medicalDetails.bloodGroup || 'Not specified'}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Height</label>
+                  <p className="text-foreground">{medicalDetails.height ? `${medicalDetails.height} cm` : 'Not specified'}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Weight</label>
+                  <p className="text-foreground">{medicalDetails.weight ? `${medicalDetails.weight} kg` : 'Not specified'}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Emergency Contact</label>
+                  <p className="text-foreground">{medicalDetails.emergencyContact || 'Not specified'}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Emergency Phone</label>
+                  <p className="text-foreground">{medicalDetails.emergencyPhone || 'Not specified'}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Insurance Provider</label>
+                  <p className="text-foreground">{medicalDetails.insuranceProvider || 'Not specified'}</p>
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Allergies</label>
+                <p className="text-foreground">{medicalDetails.allergies || 'None specified'}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Medical History</label>
+                <p className="text-foreground">{medicalDetails.medicalHistory || 'None specified'}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Chronic Conditions</label>
+                <p className="text-foreground">{medicalDetails.chronicConditions || 'None specified'}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Current Medications</label>
+                <p className="text-foreground">{medicalDetails.currentMedications || 'None specified'}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-center text-muted-foreground">No medical details available for this patient.</p>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Appointment Details Modal */}
       {selectedAppointment && (
