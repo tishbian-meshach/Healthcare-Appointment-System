@@ -1,0 +1,19 @@
+# Node/Next build artifacts & dev files
+node_modules
+.next
+.vscode
+.DS_Store
+npm-debug.log*
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
+# git + docker
+.git
+.gitignore
+Dockerfile
+docker-compose*
+.env
+
+# OS
+Thumbs.db

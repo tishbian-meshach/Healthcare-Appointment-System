@@ -5,7 +5,7 @@ spring:
   application:
     name: doctors-service
   datasource:
-    url: jdbc:sqlite:data/doctor.db
+    url: jdbc:sqlite:/data/doctor.db
     driver-class-name: org.sqlite.JDBC
   jpa:
     hibernate:
@@ -13,6 +13,21 @@ spring:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     show-sql: true
     open-in-view: false
+  profiles:
+    active: default
+
+---
+
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:sqlite:/data/doctor.db
+  eureka:
+    client:
+      serviceUrl:
+        defaultZone: http://eureka-server:8761/eureka
 
 eureka:
   client:

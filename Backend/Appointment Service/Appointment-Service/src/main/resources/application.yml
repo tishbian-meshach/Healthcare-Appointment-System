@@ -1,11 +1,11 @@
 server:
-  port: 8084
+  port: 8083
 
 spring:
   application:
     name: appointments-service
   datasource:
-    url: jdbc:sqlite:data/appointment.db
+    url: jdbc:sqlite:/data/appointment.db
     driver-class-name: org.sqlite.JDBC
   jpa:
     hibernate:
@@ -13,6 +13,21 @@ spring:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     show-sql: true
     open-in-view: false
+  profiles:
+    active: default
+
+---
+
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:sqlite:/data/appointment.db
+  eureka:
+    client:
+      serviceUrl:
+        defaultZone: http://eureka-server:8761/eureka
 
 eureka:
   client:
