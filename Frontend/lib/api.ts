@@ -14,11 +14,27 @@ class ApiClient {
 
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    userType?: 'PATIENT' | 'DOCTOR'
   ): Promise<ApiResponse<T>> {
     try {
       const url = `${this.baseURL}${endpoint}`
-      const token = localStorage.getItem('token')
+
+      // Get token based on user type or current context
+      let token = null
+      if (userType) {
+        token = userType === 'DOCTOR'
+          ? localStorage.getItem('doctor_token')
+          : localStorage.getItem('patient_token')
+      } else {
+        // Auto-detect based on current path
+        const currentPath = typeof window !== 'undefined' ? window.location.pathname : ''
+        if (currentPath.includes('/doctor')) {
+          token = localStorage.getItem('doctor_token')
+        } else {
+          token = localStorage.getItem('patient_token') || localStorage.getItem('token') // fallback
+        }
+      }
 
       const headers: any = {
         ...(token && { Authorization: `Bearer ${token}` }),
@@ -171,6 +187,13 @@ class ApiClient {
     })
   }
 
+  async updateAppointment(id: number, appointment: Partial<Appointment>) {
+    return this.request<Appointment>('/appointments/' + id, {
+      method: 'PUT',
+      body: JSON.stringify(appointment),
+    })
+  }
+
   // Reviews APIs
   async getReviewsByDoctor(doctorId: number) {
     return this.request<Review[]>('/reviews/doctor/' + doctorId)
@@ -213,6 +236,7 @@ class ApiClient {
   async getReviewCount(doctorId: number) {
     return this.request<number>('/reviews/doctor/' + doctorId + '/count')
   }
+
 
   // Notifications APIs
   async getNotificationsByPatient(patientId: number) {
@@ -362,6 +386,87 @@ class ApiClient {
     })
   }
 
+  // Video Call APIs
+  async createVideoCall(params: {
+    appointmentId: number
+    doctorId: number
+    patientId: number
+  }) {
+    const queryParams = new URLSearchParams({
+      appointmentId: params.appointmentId.toString(),
+      doctorId: params.doctorId.toString(),
+      patientId: params.patientId.toString(),
+    })
+
+    // Handle plain text response for video call creation
+    try {
+      const url = `${this.baseURL}/video-calls/create?${queryParams}`
+
+      // Get token based on current path (doctor creating call)
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : ''
+      const token = currentPath.includes('/doctor')
+        ? localStorage.getItem('doctor_token')
+        : localStorage.getItem('patient_token') || localStorage.getItem('token')
+
+      const headers: any = {
+        ...(token && { Authorization: `Bearer ${token}` }),
+      }
+
+      const config: RequestInit = {
+        method: 'POST',
+        headers,
+      }
+
+      const response = await fetch(url, config)
+
+      if (response.status === 401) {
+        localStorage.removeItem('token')
+        localStorage.removeItem('userId')
+        localStorage.removeItem('userType')
+        localStorage.removeItem('userName')
+        window.location.href = '/'
+        return { error: 'Session expired. Please login again.' }
+      }
+
+      if (!response.ok) {
+        const errorData = await response.text().catch(() => '')
+        return { error: errorData || `HTTP ${response.status}` }
+      }
+
+      // Handle plain text response
+      const data = await response.text()
+      return { data }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Network error' }
+    }
+  }
+
+  async getVideoCall(videoCallId: string) {
+    return this.request<VideoCall>('/video-calls/' + videoCallId)
+  }
+
+  async getVideoCallByAppointment(appointmentId: number) {
+    return this.request<VideoCall>('/video-calls/appointment/' + appointmentId)
+  }
+
+  async updateVideoCallStatus(videoCallId: string, status: string) {
+    return this.request<VideoCall>('/video-calls/' + videoCallId + '/status?status=' + status, {
+      method: 'PUT',
+    })
+  }
+
+  async startVideoCall(videoCallId: string) {
+    return this.request<VideoCall>('/video-calls/' + videoCallId + '/start', {
+      method: 'PUT',
+    })
+  }
+
+  async endVideoCall(videoCallId: string) {
+    return this.request<VideoCall>('/video-calls/' + videoCallId + '/end', {
+      method: 'PUT',
+    })
+  }
+
   async sendPatientAppointmentCompletionEmail(params: {
     patientEmail: string
     patientName: string
@@ -485,6 +590,7 @@ export interface Appointment {
   time: string
   status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED'
   notes?: string
+  videoCallId?: string
 }
 
 export interface Review {
@@ -538,6 +644,17 @@ export interface Payment {
   stripeChargeId?: string
   createdAt: string
   updatedAt?: string
+}
+
+export interface VideoCall {
+  id: number
+  videoCallId: string
+  appointmentId: number
+  doctorId: number
+  patientId: number
+  status: 'scheduled' | 'ongoing' | 'completed'
+  createdAt: string
+  updatedAt: string
 }
 
 export const apiClient = new ApiClient(API_BASE_URL)

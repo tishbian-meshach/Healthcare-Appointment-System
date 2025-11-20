@@ -5,7 +5,7 @@ spring:
   application:
     name: doctors-service
   datasource:
-    url: jdbc:sqlite:/data/doctor.db
+    url: jdbc:sqlite:Backend/data/doctor.db
     driver-class-name: org.sqlite.JDBC
   jpa:
     hibernate:
@@ -23,7 +23,7 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:/data/doctor.db
+    url: jdbc:sqlite:data/doctor.db
   eureka:
     client:
       serviceUrl:

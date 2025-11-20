@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Clock, User, MapPin, Phone, CheckCircle, XCircle, Star, MessageSquare, X } from 'lucide-react'
+import { Clock, User, MapPin, Phone, CheckCircle, XCircle, Star, MessageSquare, X, Video } from 'lucide-react'
 import { apiClient, Appointment, Review } from '@/lib/api'
+import { patientAuth } from '@/lib/auth'
+import VideoCallModal from '../video-call-modal'
 
 interface PatientAppointmentsViewProps {}
 
@@ -19,11 +21,12 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
   const [doctorName, setDoctorName] = useState<string>('')
   const [doctorNames, setDoctorNames] = useState<Record<number, string>>({})
   const [patientReviews, setPatientReviews] = useState<Record<number, Review>>({})
+  const [videoCallAppointment, setVideoCallAppointment] = useState<Appointment | null>(null)
 
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const userId = localStorage.getItem('userId')
+        const userId = patientAuth.getUserId()
         if (!userId) return
 
         const response = await apiClient.getAppointmentsByPatient(parseInt(userId))
@@ -112,7 +115,7 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
 
     setSubmittingReview(true)
     try {
-      const userId = localStorage.getItem('userId')
+      const userId = patientAuth.getUserId()
       if (!userId) return
 
       const response = await apiClient.createReview({
@@ -178,6 +181,16 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
 
   return (
     <>
+      {/* Video Call Modal */}
+      {videoCallAppointment && (
+        <VideoCallModal
+          videoCallId={videoCallAppointment.videoCallId || ''}
+          onClose={() => setVideoCallAppointment(null)}
+          participantName={doctorNames[videoCallAppointment.doctorId] || 'Doctor'}
+          isDoctor={false}
+        />
+      )}
+
       {/* Review Modal */}
       {reviewingAppointment && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -331,9 +344,23 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
               )}
             </div>
 
-            {/* Status Badge */}
-            <div className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(appointment.status)}`}>
-              {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).toLowerCase()}
+            {/* Status Badge and Video Call Button */}
+            <div className="flex flex-col items-end gap-2">
+              <div className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(appointment.status)}`}>
+                {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).toLowerCase()}
+              </div>
+
+              {/* Video Call Button for Scheduled Appointments with active video calls */}
+              {appointment.status === 'SCHEDULED' && appointment.videoCallId && (
+                <Button
+                  size="sm"
+                  className="gap-2 bg-green-600 hover:bg-green-700"
+                  onClick={() => setVideoCallAppointment(appointment)}
+                >
+                  <Video className="w-4 h-4" />
+                  Join Video Call
+                </Button>
+              )}
             </div>
           </div>
         </Card>

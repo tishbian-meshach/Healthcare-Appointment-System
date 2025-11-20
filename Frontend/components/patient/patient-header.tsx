@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Heart, LogOut, User, X } from 'lucide-react'
 import { apiClient, Patient } from '@/lib/api'
+import { patientAuth } from '@/lib/auth'
 
 interface PatientHeaderProps {
   onLogout: () => void
@@ -27,7 +28,7 @@ export default function PatientHeader({ onLogout }: PatientHeaderProps) {
     if (!patient) {
       setLoading(true)
       try {
-        const userId = localStorage.getItem('userId')
+        const userId = patientAuth.getUserId()
         if (userId) {
           const response = await apiClient.getPatientById(parseInt(userId))
           if (response.data) {
@@ -52,7 +53,7 @@ export default function PatientHeader({ onLogout }: PatientHeaderProps) {
 
   const handleSaveProfile = async () => {
     try {
-      const userId = localStorage.getItem('userId')
+      const userId = patientAuth.getUserId()
       if (userId) {
         const response = await apiClient.updatePatient(parseInt(userId), editData)
         if (response.data) {

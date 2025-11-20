@@ -1,0 +1,41 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: reviews-service
+  datasource:
+    url: jdbc:sqlite:Backend/data/reviews.db
+    driver-class-name: org.sqlite.JDBC
+    driverClassName: org.sqlite.JDBC
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    show-sql: true
+    open-in-view: false
+  profiles:
+    active: default
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: false
+    hostname: localhost
+
+---
+
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:sqlite:Backend/data/reviews.db
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/

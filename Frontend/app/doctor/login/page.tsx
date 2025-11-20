@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Heart } from 'lucide-react'
 import { apiClient } from '@/lib/api'
-import { auth } from '@/lib/auth'
+import { doctorAuth } from '@/lib/auth'
 
 export default function DoctorLoginPage() {
   const [email, setEmail] = useState('')
@@ -24,7 +24,7 @@ export default function DoctorLoginPage() {
       const response = await apiClient.loginDoctor({ email, password })
 
       if (response.data) {
-        auth.setAuth(response.data.token, response.data.id.toString(), 'doctor', response.data.name)
+        doctorAuth.setAuth(response.data.token, response.data.id.toString(), response.data.name)
         router.push('/doctor/dashboard')
       } else {
         alert(response.error || 'Login failed')

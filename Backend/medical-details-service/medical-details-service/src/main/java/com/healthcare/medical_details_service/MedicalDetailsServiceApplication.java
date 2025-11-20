@@ -9,6 +9,8 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 public class MedicalDetailsServiceApplication {
 
 	public static void main(String[] args) {
+		// Disable SQLite native library cleanup to avoid Windows permission issues
+		System.setProperty("org.sqlite.SQLiteJDBCLoader.cleanup", "false");
 		SpringApplication.run(MedicalDetailsServiceApplication.class, args);
 	}
 

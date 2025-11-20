@@ -1,0 +1,56 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: notifications-service
+  datasource:
+    url: jdbc:sqlite:Backend/data/notifications.db
+    driver-class-name: org.sqlite.JDBC
+    driverClassName: org.sqlite.JDBC
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    show-sql: true
+    open-in-view: false
+  profiles:
+    active: default
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: www.stishbian262@gmail.com
+    password: ylkr ejul nvau slqr
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: false
+    hostname: localhost
+
+---
+
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:sqlite:data/notifications.db
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/

@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Heart, LogOut, Bell, User, X } from 'lucide-react'
 import { apiClient, Doctor } from '@/lib/api'
+import { doctorAuth } from '@/lib/auth'
 
 interface DoctorHeaderProps {
   onLogout: () => void
@@ -28,7 +29,7 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
     if (!doctor) {
       setLoading(true)
       try {
-        const userId = localStorage.getItem('userId')
+        const userId = doctorAuth.getUserId()
         if (userId) {
           // Note: We don't have a direct getDoctorById API, so we'll get all doctors and find the one with matching ID
           const response = await apiClient.getAllDoctors()
@@ -58,7 +59,7 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
 
   const handleSaveProfile = async () => {
     try {
-      const userId = localStorage.getItem('userId')
+      const userId = doctorAuth.getUserId()
       if (userId) {
         const response = await apiClient.updateDoctor(parseInt(userId), editData)
         if (response.data) {

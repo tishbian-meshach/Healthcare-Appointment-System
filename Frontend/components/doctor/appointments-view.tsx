@@ -3,20 +3,23 @@
 import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Clock, User, MapPin, Phone, CheckCircle, XCircle, FileText } from 'lucide-react'
+import { Clock, User, MapPin, Phone, CheckCircle, XCircle, FileText, Video } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { apiClient, Appointment as ApiAppointment, MedicalDetails } from '@/lib/api'
+import { doctorAuth } from '@/lib/auth'
+import VideoCallModal from '../video-call-modal'
 
 interface Appointment {
-   id: string
-   patientId: number
-   patientName: string
-   patientPhone: string
-   date: string
-   time: string
-   status: 'upcoming' | 'completed' | 'cancelled'
-   reason: string
-   notes?: string
+    id: string
+    patientId: number
+    patientName: string
+    patientPhone: string
+    date: string
+    time: string
+    status: 'upcoming' | 'completed' | 'cancelled'
+    reason: string
+    notes?: string
+    videoCallId?: string
 }
 
 interface Patient {
@@ -82,13 +85,14 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
    const [medicalDetails, setMedicalDetails] = useState<MedicalDetails | null>(null)
    const [medicalDetailsLoading, setMedicalDetailsLoading] = useState(false)
    const [showMedicalDetailsDialog, setShowMedicalDetailsDialog] = useState(false)
+   const [videoCallAppointment, setVideoCallAppointment] = useState<Appointment | null>(null)
    const [appointments, setAppointments] = useState<Appointment[]>([])
    const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const userId = localStorage.getItem('userId')
+        const userId = doctorAuth.getUserId()
         if (!userId) return
 
         const response = await apiClient.getAppointmentsByDoctor(parseInt(userId))
@@ -101,18 +105,19 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
               const patient = patientResponse.data
 
               return {
-                id: apiApt.id.toString(),
-                patientId: apiApt.patientId,
-                patientName: patient?.name || 'Unknown Patient',
-                patientPhone: patient?.contactNo || 'N/A',
-                date: apiApt.date,
-                time: apiApt.time,
-                status: apiApt.status === 'SCHEDULED' ? 'upcoming' :
-                        apiApt.status === 'COMPLETED' ? 'completed' :
-                        apiApt.status === 'CANCELLED' ? 'cancelled' : 'upcoming',
-                reason: 'Medical Consultation', // Mock reason since backend doesn't have it
-                notes: apiApt.notes
-              }
+               id: apiApt.id.toString(),
+               patientId: apiApt.patientId,
+               patientName: patient?.name || 'Unknown Patient',
+               patientPhone: patient?.contactNo || 'N/A',
+               date: apiApt.date,
+               time: apiApt.time,
+               status: apiApt.status === 'SCHEDULED' ? 'upcoming' :
+                       apiApt.status === 'COMPLETED' ? 'completed' :
+                       apiApt.status === 'CANCELLED' ? 'cancelled' : 'upcoming',
+               reason: 'Medical Consultation', // Mock reason since backend doesn't have it
+               notes: apiApt.notes,
+               videoCallId: apiApt.videoCallId
+             }
             })
           )
           setAppointments(transformedAppointments)
@@ -212,7 +217,7 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                   <Phone className="w-4 h-4 flex-shrink-0" />
                   <span>{appointment.patientPhone}</span>
                 </div>
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -224,6 +229,55 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                     <FileText className="w-4 h-4 mr-1" />
                     Medical Details
                   </Button>
+
+                  {/* Video Call Button for Upcoming Appointments */}
+                  {appointment.status === 'upcoming' && (
+                    <Button
+                      size="sm"
+                      className="gap-2 bg-green-600 hover:bg-green-700"
+                      onClick={async (e) => {
+                        e.stopPropagation()
+                        try {
+                          let videoCallId = appointment.videoCallId
+
+                          if (!videoCallId) {
+                            // Create video call for this appointment
+                            const doctorId = doctorAuth.getUserId()
+                            if (doctorId) {
+                              const createResponse = await apiClient.createVideoCall({
+                                appointmentId: parseInt(appointment.id),
+                                doctorId: parseInt(doctorId),
+                                patientId: appointment.patientId
+                              })
+
+                              if (createResponse.data) {
+                                videoCallId = createResponse.data
+                                console.log('Created video call with ID:', videoCallId)
+
+                                // Update appointment with videoCallId
+                                await apiClient.updateAppointment(parseInt(appointment.id), {
+                                  videoCallId: videoCallId
+                                })
+                              } else {
+                                alert('Failed to create video call: ' + (createResponse.error || 'Unknown error'))
+                                return
+                              }
+                            }
+                          }
+
+                          // Open video call modal
+                          const updatedAppointment = { ...appointment, videoCallId }
+                          setVideoCallAppointment(updatedAppointment)
+                        } catch (error) {
+                          console.error('Failed to start video call:', error)
+                          alert('Failed to start video call. Please try again.')
+                        }
+                      }}
+                    >
+                      <Video className="w-4 h-4" />
+                      Start Video Call
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>
@@ -248,7 +302,7 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                     if (response.data) {
                       // Send notification to patient
                       try {
-                        const doctorId = localStorage.getItem('userId')
+                        const doctorId = doctorAuth.getUserId()
                         if (doctorId) {
                           // Get patient details
                           const patientResponse = await apiClient.getPatientById(response.data.patientId)
@@ -267,21 +321,12 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                             })
 
                             // Create notification for patient
-                            await apiClient.createGeneralNotification({
+                            await apiClient.createAppointmentNotification({
                               patientId: patient.id,
                               doctorId: parseInt(doctorId),
                               userType: 'PATIENT',
                               title: 'Appointment Completed',
                               message: `Your appointment with Dr. ${doctor.name} on ${formattedDate} at ${appointment.time} has been marked as completed.`
-                            })
-
-                            // Send completion email to patient
-                            await apiClient.sendPatientAppointmentCompletionEmail({
-                              patientEmail: patient.email,
-                              patientName: patient.name,
-                              doctorName: doctor.name,
-                              date: formattedDate,
-                              time: appointment.time
                             })
                           }
                         }
@@ -314,7 +359,7 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                     if (response.data) {
                       // Send notification and email to patient
                       try {
-                        const doctorId = localStorage.getItem('userId')
+                        const doctorId = doctorAuth.getUserId()
                         if (doctorId) {
                           // Get patient details
                           const patientResponse = await apiClient.getPatientById(response.data.patientId)
@@ -333,7 +378,7 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                             })
 
                             // Create notification for patient
-                            await apiClient.createGeneralNotification({
+                            await apiClient.createAppointmentNotification({
                               patientId: patient.id,
                               doctorId: parseInt(doctorId),
                               userType: 'PATIENT',
@@ -373,6 +418,16 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
           )}
         </Card>
       ))}
+
+      {/* Video Call Modal */}
+      {videoCallAppointment && (
+        <VideoCallModal
+          videoCallId={videoCallAppointment.videoCallId || ''}
+          onClose={() => setVideoCallAppointment(null)}
+          participantName={videoCallAppointment.patientName}
+          isDoctor={true}
+        />
+      )}
 
       {/* Medical Details Dialog */}
       <Dialog open={showMedicalDetailsDialog} onOpenChange={setShowMedicalDetailsDialog}>

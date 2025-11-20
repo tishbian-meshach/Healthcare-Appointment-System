@@ -180,6 +180,28 @@ services:
       timeout: 10s
       retries: 5
 
+  video-call-service:
+    build:
+      context: ./Backend/video-call
+      dockerfile: Dockerfile
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    volumes:
+      - ./Backend/data:/data
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - healthcare-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
   # API Gateway (Start after all microservices)
   api-gateway:
     build:
@@ -206,6 +228,8 @@ services:
       notifications-service:
         condition: service_healthy
       payment-service:
+        condition: service_healthy
+      video-call-service:
         condition: service_healthy
     networks:
       - healthcare-network

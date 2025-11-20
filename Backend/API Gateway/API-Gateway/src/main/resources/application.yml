@@ -40,6 +40,14 @@ spring:
               uri: lb://payment-service
               predicates:
                 - Path=/payments/**
+            - id: video-call-service
+              uri: lb://video-call-service
+              predicates:
+                - Path=/video-calls/**
+            - id: video-call-websocket
+              uri: lb://video-call-service
+              predicates:
+                - Path=/ws/**
           globalcors:
             cors-configurations:
               '[/**]':

@@ -302,6 +302,48 @@ public class GatewayController {
         return proxyToService("payment-service", "/payments/" + id + "/refund", "POST");
     }
 
+    // VIDEO CALL SERVICE ENDPOINTS
+    @PostMapping("/video-calls/create")
+    @Operation(summary = "Create video call", description = "Create a new video call session")
+    public ResponseEntity<?> createVideoCall(
+            @Parameter(description = "Appointment ID") @RequestParam Long appointmentId,
+            @Parameter(description = "Doctor ID") @RequestParam Long doctorId,
+            @Parameter(description = "Patient ID") @RequestParam Long patientId) {
+        return proxyToService("video-call-service", "/api/video-calls/create?appointmentId=" + appointmentId + "&doctorId=" + doctorId + "&patientId=" + patientId, "POST");
+    }
+
+    @GetMapping("/video-calls/{videoCallId}")
+    @Operation(summary = "Get video call by ID", description = "Retrieve video call details by ID")
+    public ResponseEntity<?> getVideoCall(@Parameter(description = "Video Call ID") @PathVariable String videoCallId) {
+        return proxyToService("video-call-service", "/api/video-calls/" + videoCallId);
+    }
+
+    @GetMapping("/video-calls/appointment/{appointmentId}")
+    @Operation(summary = "Get video call by appointment", description = "Get video call for a specific appointment")
+    public ResponseEntity<?> getVideoCallByAppointment(@Parameter(description = "Appointment ID") @PathVariable Long appointmentId) {
+        return proxyToService("video-call-service", "/api/video-calls/appointment/" + appointmentId);
+    }
+
+    @PutMapping("/video-calls/{videoCallId}/status")
+    @Operation(summary = "Update video call status", description = "Update the status of a video call")
+    public ResponseEntity<?> updateVideoCallStatus(
+            @Parameter(description = "Video Call ID") @PathVariable String videoCallId,
+            @Parameter(description = "New Status") @RequestParam String status) {
+        return proxyToService("video-call-service", "/api/video-calls/" + videoCallId + "/status?status=" + status, "PUT");
+    }
+
+    @PutMapping("/video-calls/{videoCallId}/start")
+    @Operation(summary = "Start video call", description = "Start a video call session")
+    public ResponseEntity<?> startVideoCall(@Parameter(description = "Video Call ID") @PathVariable String videoCallId) {
+        return proxyToService("video-call-service", "/api/video-calls/" + videoCallId + "/start", "PUT");
+    }
+
+    @PutMapping("/video-calls/{videoCallId}/end")
+    @Operation(summary = "End video call", description = "End a video call session")
+    public ResponseEntity<?> endVideoCall(@Parameter(description = "Video Call ID") @PathVariable String videoCallId) {
+        return proxyToService("video-call-service", "/api/video-calls/" + videoCallId + "/end", "PUT");
+    }
+
     private ResponseEntity<?> proxyToService(String serviceName, String path) {
         try {
             Object response = webClientBuilder.build()

@@ -1,0 +1,45 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: jdbc:sqlite:Backend/data/payment.db
+    driver-class-name: org.sqlite.JDBC
+    driverClassName: org.sqlite.JDBC
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    show-sql: true
+    open-in-view: false
+  profiles:
+    active: default
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: false
+    hostname: localhost
+
+stripe:
+  api:
+    key: sk_test_51STSpQJINsR3rYnS8OT5HROB8HNY73KQ3KpFgTsBe5vks6XmGu6TRrIFxuOEfMkRVIfsgQnjHCKQ6sxCbVGH9kVK00BEaf8ntt
+
+---
+
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:sqlite:Backend/data/payment.db
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/

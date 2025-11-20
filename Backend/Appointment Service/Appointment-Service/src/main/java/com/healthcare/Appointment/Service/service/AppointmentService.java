@@ -2,6 +2,7 @@ package com.healthcare.Appointment.Service.service;
 
 import com.healthcare.Appointment.Service.client.DoctorServiceClient;
 import com.healthcare.Appointment.Service.client.PatientServiceClient;
+import com.healthcare.Appointment.Service.client.VideoCallServiceClient;
 import com.healthcare.Appointment.Service.dto.AppointmentRequest;
 import com.healthcare.Appointment.Service.entity.Appointment;
 import com.healthcare.Appointment.Service.repository.AppointmentRepository;
@@ -19,6 +20,7 @@ public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final PatientServiceClient patientServiceClient;
     private final DoctorServiceClient doctorServiceClient;
+    private final VideoCallServiceClient videoCallServiceClient;
 
     public Appointment bookAppointment(AppointmentRequest request) {
         // Note: Patient and Doctor service validation is disabled since services are not running
@@ -40,7 +42,17 @@ public class AppointmentService {
         appointment.setStatus(Appointment.Status.SCHEDULED);
         appointment.setNotes(request.getNotes());
 
-        return appointmentRepository.save(appointment);
+        // Save appointment first to get the ID
+        Appointment savedAppointment = appointmentRepository.save(appointment);
+
+        // Create video call
+        String videoCallId = videoCallServiceClient.createVideoCall(savedAppointment.getId(),
+                                                                    request.getDoctorId(),
+                                                                    request.getPatientId());
+
+        // Update appointment with video call ID
+        savedAppointment.setVideoCallId(videoCallId);
+        return appointmentRepository.save(savedAppointment);
     }
 
     public List<Appointment> getAppointmentsByPatient(Long patientId) {
@@ -59,6 +71,16 @@ public class AppointmentService {
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Appointment not found"));
         appointment.setStatus(status);
+
+        // If appointment is ongoing, start video call
+        if (status == Appointment.Status.ONGOING && appointment.getVideoCallId() != null) {
+            videoCallServiceClient.startVideoCall(appointment.getVideoCallId());
+        }
+        // If appointment is completed, end video call
+        else if (status == Appointment.Status.COMPLETED && appointment.getVideoCallId() != null) {
+            videoCallServiceClient.endVideoCall(appointment.getVideoCallId());
+        }
+
         return appointmentRepository.save(appointment);
     }
 }

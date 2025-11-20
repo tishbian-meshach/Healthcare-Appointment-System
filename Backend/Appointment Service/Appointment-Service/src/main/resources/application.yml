@@ -5,7 +5,7 @@ spring:
   application:
     name: appointments-service
   datasource:
-    url: jdbc:sqlite:/data/appointment.db
+    url: jdbc:sqlite:Backend/data/appointment.db
     driver-class-name: org.sqlite.JDBC
   jpa:
     hibernate:
@@ -23,7 +23,7 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:/data/appointment.db
+    url: jdbc:sqlite:Backend/data/appointment.db
   eureka:
     client:
       serviceUrl:

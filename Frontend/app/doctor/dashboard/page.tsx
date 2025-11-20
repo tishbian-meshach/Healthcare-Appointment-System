@@ -8,7 +8,7 @@ import DoctorHeader from '@/components/doctor/doctor-header'
 import AppointmentsView from '@/components/doctor/appointments-view'
 import DoctorReviews from '@/components/patient/doctor-reviews'
 import { Calendar, Users, CheckCircle, MessageSquare } from 'lucide-react'
-import { auth } from '@/lib/auth'
+import { doctorAuth } from '@/lib/auth'
 import { apiClient } from '@/lib/api'
 
 export default function DoctorDashboardPage() {
@@ -21,17 +21,17 @@ export default function DoctorDashboardPage() {
     { label: 'Completed This Month', value: '0', icon: CheckCircle, color: 'text-emerald-500' },
   ])
   const [doctorName, setDoctorName] = useState('Doctor')
-  const doctorId = parseInt(auth.getUserId() || '0')
+  const doctorId = parseInt(doctorAuth.getUserId() || '0')
 
   const handleLogout = () => {
-    auth.logout()
+    doctorAuth.logout()
   }
 
   useEffect(() => {
     const fetchDoctorData = async () => {
       try {
-        const userId = localStorage.getItem('userId')
-        const userName = localStorage.getItem('userName') || 'Doctor'
+        const userId = doctorAuth.getUserId()
+        const userName = doctorAuth.getUserName() || 'Doctor'
 
         if (userId) {
           // Fetch doctor's appointments

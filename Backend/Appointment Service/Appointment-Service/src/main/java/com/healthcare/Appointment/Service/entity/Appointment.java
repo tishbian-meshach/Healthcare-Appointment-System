@@ -30,7 +30,10 @@ public class Appointment {
     @Column(length = 1000)
     private String notes;
 
+    @Column(nullable = true)
+    private String videoCallId;
+
     public enum Status {
-        SCHEDULED, COMPLETED, CANCELLED
+        SCHEDULED, ONGOING, COMPLETED, CANCELLED
     }
 }
