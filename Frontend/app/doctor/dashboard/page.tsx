@@ -4,10 +4,11 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import DoctorHeader from '@/components/doctor/doctor-header'
 import AppointmentsView from '@/components/doctor/appointments-view'
 import DoctorReviews from '@/components/patient/doctor-reviews'
-import { Calendar, Users, CheckCircle, MessageSquare } from 'lucide-react'
+import { Calendar, Users, CheckCircle, MessageSquare, Star } from 'lucide-react'
 import { doctorAuth } from '@/lib/auth'
 import { apiClient } from '@/lib/api'
 
@@ -15,11 +16,14 @@ export default function DoctorDashboardPage() {
   const router = useRouter()
   const [view, setView] = useState<'appointments' | 'reviews'>('appointments')
   const [viewType, setViewType] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming')
+  const [showReviewsDialog, setShowReviewsDialog] = useState(false)
   const [stats, setStats] = useState([
     { label: 'Today\'s Appointments', value: '0', icon: Calendar, color: 'text-primary' },
     { label: 'Total Patients', value: '0', icon: Users, color: 'text-accent' },
     { label: 'Completed This Month', value: '0', icon: CheckCircle, color: 'text-emerald-500' },
   ])
+  const [doctorRating, setDoctorRating] = useState(0)
+  const [totalReviews, setTotalReviews] = useState(0)
   const [doctorName, setDoctorName] = useState('Doctor')
   const doctorId = parseInt(doctorAuth.getUserId() || '0')
 
@@ -59,6 +63,22 @@ export default function DoctorDashboardPage() {
             // Get unique patients
             const uniquePatients = new Set(appointments.map(apt => apt.patientId)).size
 
+            // Fetch doctor's rating and review count
+            try {
+              const [ratingResponse, reviewCountResponse] = await Promise.all([
+                apiClient.getAverageRating(parseInt(userId)),
+                apiClient.getReviewCount(parseInt(userId))
+              ])
+
+              const rating = ratingResponse.data || 0
+              const reviewCount = reviewCountResponse.data || 0
+
+              setDoctorRating(rating)
+              setTotalReviews(reviewCount)
+            } catch (error) {
+              console.error('Failed to fetch rating and reviews:', error)
+            }
+
             setStats([
               { label: 'Today\'s Appointments', value: todaysAppointments.toString(), icon: Calendar, color: 'text-primary' },
               { label: 'Total Patients', value: uniquePatients.toString(), icon: Users, color: 'text-accent' },
@@ -93,7 +113,7 @@ export default function DoctorDashboardPage() {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-4 gap-6">
             {stats.map((stat, idx) => {
               const Icon = stat.icon
               return (
@@ -106,6 +126,34 @@ export default function DoctorDashboardPage() {
                 </Card>
               )
             })}
+
+            {/* Reviews Card */}
+            <Card className="p-6 space-y-3 cursor-pointer hover:shadow-md transition-shadow" onClick={() => setShowReviewsDialog(true)}>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium text-muted-foreground">Patient Reviews</h3>
+                <Star className="w-5 h-5 text-yellow-500" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className="text-3xl font-bold text-foreground">{doctorRating.toFixed(1)}</div>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`w-4 h-4 ${
+                          star <= doctorRating
+                            ? 'fill-yellow-400 text-yellow-400'
+                            : 'text-gray-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {totalReviews} review{totalReviews !== 1 ? 's' : ''}
+                </div>
+              </div>
+            </Card>
           </div>
 
           
@@ -137,13 +185,18 @@ export default function DoctorDashboardPage() {
             </div>
           </div>
 
-          {/* Reviews Section */}
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-foreground mb-4">Patient Reviews</h2>
+          {/* Reviews Dialog */}
+          <Dialog open={showReviewsDialog} onOpenChange={setShowReviewsDialog}>
+            <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Star className="w-5 h-5 text-yellow-500" />
+                  Patient Reviews ({totalReviews})
+                </DialogTitle>
+              </DialogHeader>
               <DoctorReviews doctorId={doctorId} />
-            </div>
-          </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </main>
     </div>

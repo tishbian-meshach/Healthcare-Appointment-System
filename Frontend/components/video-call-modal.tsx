@@ -126,9 +126,12 @@ export default function VideoCallModal({
           })
         })
 
-        // Doctor creates offer immediately, patient waits for offer
+        // For doctor: wait for patient to join before creating offer
+        // For patient: wait for offer
         if (isDoctor) {
-          setTimeout(() => createOffer(), 1000) // Small delay to ensure WebRTC is ready
+          console.log('Doctor joined, waiting for patient...')
+        } else {
+          console.log('Patient joined, waiting for doctor offer...')
         }
       }
 
@@ -155,13 +158,19 @@ export default function VideoCallModal({
 
     switch (message.type) {
       case 'user-joined':
-        // Only patient responds to user-joined by waiting for offer
-        // Doctor already created offer
+        // When doctor receives patient joined, create offer
+        if (isDoctor && message.userType === 'PATIENT') {
+          console.log('Patient joined, doctor creating offer...')
+          setTimeout(() => createOffer(), 500) // Small delay to ensure everything is ready
+        } else if (!isDoctor && message.userType === 'DOCTOR') {
+          console.log('Doctor joined, patient waiting for offer...')
+        }
         break
 
       case 'offer':
         // Patient receives offer and creates answer
         if (!isDoctor) {
+          console.log('Patient received offer, creating answer...')
           await handleOffer(message.offer)
         }
         break
@@ -169,6 +178,7 @@ export default function VideoCallModal({
       case 'answer':
         // Doctor receives answer
         if (isDoctor) {
+          console.log('Doctor received answer, connection established...')
           await handleAnswer(message.answer)
         }
         break

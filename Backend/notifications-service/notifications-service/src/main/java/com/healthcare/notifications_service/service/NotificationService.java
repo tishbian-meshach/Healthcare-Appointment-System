@@ -338,4 +338,9 @@ public class NotificationService {
 
         sendEmailNotification(patientEmail, subject, body);
     }
+
+    // General email notification method
+    public void sendGeneralEmailNotification(String recipientEmail, String subject, String message) {
+        sendEmailNotification(recipientEmail, subject, message);
+    }
 }

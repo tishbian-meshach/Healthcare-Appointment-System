@@ -344,6 +344,78 @@ public class GatewayController {
         return proxyToService("video-call-service", "/api/video-calls/" + videoCallId + "/end", "PUT");
     }
 
+    // E-PRESCRIPTION SERVICE ENDPOINTS
+    @PostMapping("/e-prescriptions")
+    @Operation(summary = "Create a new e-prescription", description = "Create a new electronic prescription")
+    public ResponseEntity<?> createPrescription(@RequestBody Object prescriptionData) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions", prescriptionData);
+    }
+
+    @GetMapping("/e-prescriptions/{id}")
+    @Operation(summary = "Get prescription by ID", description = "Retrieve a specific e-prescription by its ID")
+    public ResponseEntity<?> getPrescriptionById(@Parameter(description = "Prescription ID") @PathVariable Long id) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/" + id);
+    }
+
+    @GetMapping("/e-prescriptions")
+    @Operation(summary = "Get all prescriptions", description = "Retrieve all e-prescriptions")
+    public ResponseEntity<?> getAllPrescriptions() {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions");
+    }
+
+    @GetMapping("/e-prescriptions/appointment/{appointmentId}")
+    @Operation(summary = "Get prescriptions by appointment", description = "Get all prescriptions for a specific appointment")
+    public ResponseEntity<?> getPrescriptionsByAppointment(
+            @Parameter(description = "Appointment ID") @PathVariable Long appointmentId) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/appointment/" + appointmentId);
+    }
+
+    @GetMapping("/e-prescriptions/doctor/{doctorId}")
+    @Operation(summary = "Get prescriptions by doctor", description = "Get all prescriptions created by a specific doctor")
+    public ResponseEntity<?> getPrescriptionsByDoctor(
+            @Parameter(description = "Doctor ID") @PathVariable Long doctorId) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/doctor/" + doctorId);
+    }
+
+    @GetMapping("/e-prescriptions/patient/{patientId}")
+    @Operation(summary = "Get prescriptions by patient", description = "Get all prescriptions for a specific patient")
+    public ResponseEntity<?> getPrescriptionsByPatient(
+            @Parameter(description = "Patient ID") @PathVariable Long patientId) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/patient/" + patientId);
+    }
+
+    @PutMapping("/e-prescriptions/{id}")
+    @Operation(summary = "Update prescription", description = "Update an existing e-prescription")
+    public ResponseEntity<?> updatePrescription(
+            @Parameter(description = "Prescription ID") @PathVariable Long id,
+            @RequestBody Object prescriptionData) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/" + id, prescriptionData, "PUT");
+    }
+
+    @PutMapping("/e-prescriptions/{id}/status")
+    @Operation(summary = "Update prescription status", description = "Update the status of an e-prescription")
+    public ResponseEntity<?> updatePrescriptionStatus(
+            @Parameter(description = "Prescription ID") @PathVariable Long id,
+            @Parameter(description = "New status") @RequestParam String status) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/" + id + "/status?status=" + status, "PUT");
+    }
+
+    @DeleteMapping("/e-prescriptions/{id}")
+    @Operation(summary = "Delete prescription", description = "Delete an e-prescription")
+    public ResponseEntity<?> deletePrescription(@Parameter(description = "Prescription ID") @PathVariable Long id) {
+        return proxyToService("e-prescription-service", "/api/e-prescriptions/" + id, "DELETE");
+    }
+
+    // General email notification endpoint
+    @PostMapping("/notifications/email/general")
+    @Operation(summary = "Send general email notification", description = "Send a custom email notification to any recipient")
+    public ResponseEntity<?> sendGeneralEmailNotification(
+            @RequestParam String recipientEmail,
+            @RequestParam String subject,
+            @RequestParam String message) {
+        return proxyToService("notifications-service", "/notifications/email/general?recipientEmail=" + recipientEmail + "&subject=" + subject + "&message=" + message, "POST");
+    }
+
     private ResponseEntity<?> proxyToService(String serviceName, String path) {
         try {
             Object response = webClientBuilder.build()

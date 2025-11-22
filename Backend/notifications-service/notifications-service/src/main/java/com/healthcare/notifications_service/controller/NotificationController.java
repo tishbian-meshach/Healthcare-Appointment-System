@@ -263,4 +263,15 @@ public class NotificationController {
         notificationService.sendDoctorAppointmentCompletionEmail(doctorEmail, doctorName, patientName, date, time);
         return ResponseEntity.ok("Appointment completion email sent to doctor");
     }
+
+    // General email notification endpoint
+    @PostMapping("/email/general")
+    @Operation(summary = "Send a general email notification", description = "Send a custom email notification to any recipient with custom subject and message")
+    public ResponseEntity<String> sendGeneralEmailNotification(
+            @RequestParam String recipientEmail,
+            @RequestParam String subject,
+            @RequestParam String message) {
+        notificationService.sendGeneralEmailNotification(recipientEmail, subject, message);
+        return ResponseEntity.ok("General email notification sent successfully");
+    }
 }

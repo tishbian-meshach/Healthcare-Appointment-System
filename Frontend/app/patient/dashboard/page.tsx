@@ -16,6 +16,7 @@ import { auth } from '@/lib/auth'
 export default function PatientDashboardPage() {
   const [selectedDoctor, setSelectedDoctor] = useState<string | null>(null)
   const [view, setView] = useState<'doctors' | 'appointments' | 'transactions' | 'notifications' | 'medical'>('doctors')
+  const [appointmentViewType, setAppointmentViewType] = useState<'scheduled' | 'completed' | 'cancelled'>('scheduled')
   const router = useRouter()
   const patientId = parseInt(auth.getUserId() || '0')
 
@@ -89,7 +90,31 @@ export default function PatientDashboardPage() {
           {view === 'doctors' ? (
             <DoctorsList onSelectDoctor={setSelectedDoctor} selectedDoctor={selectedDoctor} patientId={patientId} />
           ) : view === 'appointments' ? (
-            <PatientAppointmentsView />
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-bold text-foreground mb-4">My Appointments</h2>
+
+                {/* Appointment Status Tabs */}
+                <div className="flex gap-2 mb-6">
+                  {(['scheduled', 'completed', 'cancelled'] as const).map(tab => (
+                    <button
+                      key={tab}
+                      onClick={() => setAppointmentViewType(tab)}
+                      className={`px-4 py-2 font-medium text-sm rounded-md transition-colors ${
+                        appointmentViewType === tab
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
+                      }`}
+                    >
+                      {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Appointments View */}
+                <PatientAppointmentsView viewType={appointmentViewType} />
+              </div>
+            </div>
           ) : view === 'transactions' ? (
             <PatientTransactionsView patientId={patientId} />
           ) : view === 'medical' ? (

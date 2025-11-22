@@ -386,6 +386,23 @@ class ApiClient {
     })
   }
 
+  async sendGeneralEmail(params: {
+    recipientEmail: string
+    subject: string
+    message: string
+  }) {
+    const formData = new FormData()
+    formData.append('recipientEmail', params.recipientEmail)
+    formData.append('subject', params.subject)
+    formData.append('message', params.message)
+
+    return this.request<string>('/notifications/email/general', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
   // Video Call APIs
   async createVideoCall(params: {
     appointmentId: number
@@ -447,6 +464,57 @@ class ApiClient {
 
   async getVideoCallByAppointment(appointmentId: number) {
     return this.request<VideoCall>('/video-calls/appointment/' + appointmentId)
+  }
+
+  // E-Prescription APIs
+  async createEPrescription(prescription: {
+    appointmentId: number
+    doctorId: number
+    patientId: number
+    diagnosis?: string
+    medications: Array<{
+      medicationName: string
+      dosage?: string
+      frequency?: string
+      duration?: string
+      instructions?: string
+    }>
+    instructions?: string
+    notes?: string
+  }) {
+    return this.request<EPrescription>('/e-prescriptions', {
+      method: 'POST',
+      body: JSON.stringify(prescription),
+    })
+  }
+
+  async getEPrescriptionById(id: number) {
+    return this.request<EPrescription>('/e-prescriptions/' + id)
+  }
+
+  async getEPrescriptionsByAppointment(appointmentId: number) {
+    return this.request<EPrescription[]>('/e-prescriptions/appointment/' + appointmentId)
+  }
+
+  async getEPrescriptionsByDoctor(doctorId: number) {
+    return this.request<EPrescription[]>('/e-prescriptions/doctor/' + doctorId)
+  }
+
+  async getEPrescriptionsByPatient(patientId: number) {
+    return this.request<EPrescription[]>('/e-prescriptions/patient/' + patientId)
+  }
+
+  async updateEPrescription(id: number, prescription: Partial<EPrescription>) {
+    return this.request<EPrescription>('/e-prescriptions/' + id, {
+      method: 'PUT',
+      body: JSON.stringify(prescription),
+    })
+  }
+
+  async updateEPrescriptionStatus(id: number, status: EPrescription['status']) {
+    return this.request<EPrescription>('/e-prescriptions/' + id + '/status?status=' + status, {
+      method: 'PUT',
+    })
   }
 
   async updateVideoCallStatus(videoCallId: string, status: string) {
@@ -655,6 +723,27 @@ export interface VideoCall {
   status: 'scheduled' | 'ongoing' | 'completed'
   createdAt: string
   updatedAt: string
+}
+
+export interface EPrescription {
+  id: number
+  appointmentId: number
+  doctorId: number
+  patientId: number
+  prescriptionDate: string
+  diagnosis?: string
+  medications: Array<{
+    medicationName: string
+    dosage?: string
+    frequency?: string
+    duration?: string
+    instructions?: string
+  }>
+  instructions?: string
+  notes?: string
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
+  createdAt: string
+  updatedAt?: string
 }
 
 export const apiClient = new ApiClient(API_BASE_URL)

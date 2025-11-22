@@ -4,14 +4,17 @@ import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Clock, User, MapPin, Phone, CheckCircle, XCircle, Star, MessageSquare, X, Video } from 'lucide-react'
-import { apiClient, Appointment, Review } from '@/lib/api'
+import { Clock, User, MapPin, Phone, CheckCircle, XCircle, Star, MessageSquare, X, Video, FileText } from 'lucide-react'
+import { apiClient, Appointment, Review, EPrescription } from '@/lib/api'
 import { patientAuth } from '@/lib/auth'
 import VideoCallModal from '../video-call-modal'
+import EPrescriptionView from './e-prescription-view'
 
-interface PatientAppointmentsViewProps {}
+interface PatientAppointmentsViewProps {
+  viewType?: 'scheduled' | 'completed' | 'cancelled'
+}
 
-export default function PatientAppointmentsView({}: PatientAppointmentsViewProps) {
+export default function PatientAppointmentsView({ viewType = 'scheduled' }: PatientAppointmentsViewProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
   const [reviewingAppointment, setReviewingAppointment] = useState<Appointment | null>(null)
@@ -20,8 +23,11 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
   const [submittingReview, setSubmittingReview] = useState(false)
   const [doctorName, setDoctorName] = useState<string>('')
   const [doctorNames, setDoctorNames] = useState<Record<number, string>>({})
+  const [doctorDetails, setDoctorDetails] = useState<Record<number, { name: string; hospitalName: string }>>({})
   const [patientReviews, setPatientReviews] = useState<Record<number, Review>>({})
   const [videoCallAppointment, setVideoCallAppointment] = useState<Appointment | null>(null)
+  const [viewingPrescriptionAppointment, setViewingPrescriptionAppointment] = useState<Appointment | null>(null)
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
 
   useEffect(() => {
     const fetchAppointments = async () => {
@@ -31,11 +37,18 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
 
         const response = await apiClient.getAppointmentsByPatient(parseInt(userId))
         if (response.data) {
-          setAppointments(response.data)
+          // Sort appointments by date and time (oldest first)
+          const sortedAppointments = response.data.sort((a, b) => {
+            const dateTimeA = new Date(`${a.date}T${a.time}`)
+            const dateTimeB = new Date(`${b.date}T${b.time}`)
+            return dateTimeA.getTime() - dateTimeB.getTime()
+          })
+          setAppointments(sortedAppointments)
 
-          // Fetch doctor names for all appointments
+          // Fetch doctor details for all appointments
           const doctorIds = [...new Set(response.data.map(apt => apt.doctorId))]
           const doctorNamesMap: Record<number, string> = {}
+          const doctorDetailsMap: Record<number, { name: string; hospitalName: string }> = {}
 
           await Promise.all(
             doctorIds.map(async (doctorId) => {
@@ -43,15 +56,21 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
                 const doctorResponse = await apiClient.getDoctorById(doctorId)
                 if (doctorResponse.data) {
                   doctorNamesMap[doctorId] = doctorResponse.data.name
+                  doctorDetailsMap[doctorId] = {
+                    name: doctorResponse.data.name,
+                    hospitalName: doctorResponse.data.hospitalName || 'Medical Center'
+                  }
                 }
               } catch (error) {
                 console.error(`Failed to fetch doctor ${doctorId}:`, error)
                 doctorNamesMap[doctorId] = 'Doctor'
+                doctorDetailsMap[doctorId] = { name: 'Doctor', hospitalName: 'Medical Center' }
               }
             })
           )
 
           setDoctorNames(doctorNamesMap)
+          setDoctorDetails(doctorDetailsMap)
 
           // Fetch patient's reviews
           try {
@@ -179,6 +198,20 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
     )
   }
 
+  // Filter appointments by status
+  const filteredAppointments = appointments.filter(apt => {
+    switch (viewType) {
+      case 'scheduled':
+        return apt.status === 'SCHEDULED'
+      case 'completed':
+        return apt.status === 'COMPLETED'
+      case 'cancelled':
+        return apt.status === 'CANCELLED'
+      default:
+        return true
+    }
+  })
+
   return (
     <>
       {/* Video Call Modal */}
@@ -265,106 +298,198 @@ export default function PatientAppointmentsView({}: PatientAppointmentsViewProps
         </div>
       )}
 
-      <div className="space-y-4">
-        <h2 className="text-2xl font-bold text-foreground mb-4">My Appointments</h2>
+      {/* E-Prescription View Modal */}
+      {viewingPrescriptionAppointment && (
+        <EPrescriptionView
+          appointmentId={viewingPrescriptionAppointment.id}
+          onClose={() => setViewingPrescriptionAppointment(null)}
+        />
+      )}
 
-      {appointments.map(appointment => (
-        <Card
-          key={appointment.id}
-          className="p-6 hover:shadow-md transition-shadow"
-        >
-          <div className="flex items-start justify-between gap-4">
-            {/* Left Content */}
-            <div className="flex-1 space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <User className="w-5 h-5 text-primary" />
-                </div>
+      {/* Appointment Details Modal */}
+      {selectedAppointment && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <Card className="w-full max-w-md p-6 space-y-4">
+            <h2 className="text-2xl font-bold text-foreground">Appointment Details</h2>
+
+            <div className="space-y-3 text-sm">
+              <div>
+                <p className="text-muted-foreground">Doctor</p>
+                <p className="font-semibold text-foreground">{doctorDetails[selectedAppointment.doctorId]?.name || 'Doctor'}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Clinic</p>
+                <p className="font-semibold text-foreground">{doctorDetails[selectedAppointment.doctorId]?.hospitalName || 'Medical Center'}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Date & Time</p>
+                <p className="font-semibold text-foreground">
+                  {new Date(selectedAppointment.date).toLocaleDateString()} at {selectedAppointment.time}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Status</p>
+                <p className="font-semibold text-foreground">{selectedAppointment.status.charAt(0).toUpperCase() + selectedAppointment.status.slice(1).toLowerCase()}</p>
+              </div>
+              {selectedAppointment.notes && (
                 <div>
-                  <h3 className="font-semibold text-foreground">Appointment #{appointment.id}</h3>
-                  <p className="text-sm text-muted-foreground">with {doctorNames[appointment.doctorId] || 'Doctor'}</p>
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Clock className="w-4 h-4 flex-shrink-0" />
-                  <span>{new Date(appointment.date).toLocaleDateString()} at {appointment.time}</span>
-                </div>
-              </div>
-
-              {appointment.notes && (
-                <div className="bg-secondary/50 rounded p-3">
-                  <p className="text-sm text-muted-foreground">Notes: {appointment.notes}</p>
+                  <p className="text-muted-foreground">Notes</p>
+                  <p className="font-semibold text-foreground">{selectedAppointment.notes}</p>
                 </div>
               )}
+            </div>
 
-              {/* Review Section for Completed Appointments */}
-              {appointment.status === 'COMPLETED' && (
-                <div className="pt-4 border-t border-border">
-                  {patientReviews[appointment.doctorId] ? (
-                    <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                          <Star className="w-3 h-3 fill-green-600 text-green-600" />
-                        </div>
-                        <span className="font-medium text-green-800">Your Review</span>
-                      </div>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => setSelectedAppointment(null)}
+            >
+              Close
+            </Button>
+          </Card>
+        </div>
+      )}
 
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1">
-                          {renderStars(patientReviews[appointment.doctorId].rating)}
-                        </div>
-                        <span className="text-xs text-green-600">
-                          {new Date(patientReviews[appointment.doctorId].createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
+      <div className="space-y-4">
+        {filteredAppointments.length === 0 ? (
+          <Card className="p-12 text-center">
+            <p className="text-muted-foreground">No {viewType} appointments</p>
+          </Card>
+        ) : (
+          filteredAppointments.map(appointment => (
+            <Card
+              key={appointment.id}
+              className="p-6 hover:shadow-md transition-shadow cursor-pointer"
+              onClick={() => setSelectedAppointment(appointment)}
+            >
+              <div className="flex items-start justify-between gap-4">
+                {/* Left Content */}
+                <div className="flex-1 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <User className="w-5 h-5 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-foreground">{doctorDetails[appointment.doctorId]?.name || 'Doctor'}</h3>
+                      <p className="text-sm text-muted-foreground">{doctorDetails[appointment.doctorId]?.hospitalName || 'Medical Center'}</p>
+                    </div>
+                  </div>
 
-                      {patientReviews[appointment.doctorId].comment && (
-                        <div className="bg-white/50 rounded p-3 border-l-2 border-green-300">
-                          <p className="text-sm text-green-900 italic">
-                            "{patientReviews[appointment.doctorId].comment}"
-                          </p>
-                        </div>
+                  <div className="grid md:grid-cols-3 gap-4 text-sm">
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Clock className="w-4 h-4 flex-shrink-0" />
+                      <span>{new Date(appointment.date).toLocaleDateString()} at {appointment.time}</span>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      {/* Video Call Button for Scheduled Appointments with active video calls */}
+                      {appointment.status === 'SCHEDULED' && appointment.videoCallId && (
+                        <Button
+                          size="sm"
+                          className="gap-2 bg-green-600 hover:bg-green-700"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setVideoCallAppointment(appointment)
+                          }}
+                        >
+                          <Video className="w-4 h-4" />
+                          Join Video Call
+                        </Button>
+                      )}
+
+                      {/* E-Prescription Button for Appointments with Prescriptions */}
+                      {appointment.status === 'COMPLETED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-2"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setViewingPrescriptionAppointment(appointment)
+                          }}
+                        >
+                          <FileText className="w-4 h-4" />
+                          View E-Prescription
+                        </Button>
+                      )}
+
+                      {/* E-Prescription Button for Scheduled Appointments with Prescriptions */}
+                      {appointment.status === 'SCHEDULED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-2"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setViewingPrescriptionAppointment(appointment)
+                          }}
+                        >
+                          <FileText className="w-4 h-4" />
+                          View E-Prescription
+                        </Button>
                       )}
                     </div>
-                  ) : (
-                    <Button
-                      className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-                      onClick={() => {
-                        console.log('Write review clicked for appointment:', appointment.id)
-                        setReviewingAppointment(appointment)
-                      }}
-                    >
-                      <Star className="w-4 h-4 fill-current" />
-                      Write Review for Doctor
-                    </Button>
+                  </div>
+
+                  {appointment.notes && (
+                    <div className="bg-secondary/50 rounded p-3">
+                      <p className="text-sm text-muted-foreground">Notes: {appointment.notes}</p>
+                    </div>
+                  )}
+
+                  {/* Review Section for Completed Appointments */}
+                  {appointment.status === 'COMPLETED' && (
+                    <div className="pt-4 border-t border-border">
+                      {patientReviews[appointment.doctorId] ? (
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
+                              <Star className="w-3 h-3 fill-green-600 text-green-600" />
+                            </div>
+                            <span className="font-medium text-green-800">Your Review</span>
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1">
+                              {renderStars(patientReviews[appointment.doctorId].rating)}
+                            </div>
+                            <span className="text-xs text-green-600">
+                              {new Date(patientReviews[appointment.doctorId].createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+
+                          {patientReviews[appointment.doctorId].comment && (
+                            <div className="bg-white/50 rounded p-3 border-l-2 border-green-300">
+                              <p className="text-sm text-green-900 italic">
+                                "{patientReviews[appointment.doctorId].comment}"
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <Button
+                          className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            console.log('Write review clicked for appointment:', appointment.id)
+                            setReviewingAppointment(appointment)
+                          }}
+                        >
+                          <Star className="w-4 h-4 fill-current" />
+                          Write Review for Doctor
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
 
-            {/* Status Badge and Video Call Button */}
-            <div className="flex flex-col items-end gap-2">
-              <div className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(appointment.status)}`}>
-                {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).toLowerCase()}
+                {/* Status Badge */}
+                <div className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(appointment.status)}`}>
+                  {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).toLowerCase()}
+                </div>
               </div>
-
-              {/* Video Call Button for Scheduled Appointments with active video calls */}
-              {appointment.status === 'SCHEDULED' && appointment.videoCallId && (
-                <Button
-                  size="sm"
-                  className="gap-2 bg-green-600 hover:bg-green-700"
-                  onClick={() => setVideoCallAppointment(appointment)}
-                >
-                  <Video className="w-4 h-4" />
-                  Join Video Call
-                </Button>
-              )}
-            </div>
-          </div>
-        </Card>
-      ))}
+            </Card>
+          ))
+        )}
       </div>
     </>
   )

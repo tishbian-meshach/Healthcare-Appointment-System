@@ -48,6 +48,10 @@ spring:
               uri: lb://video-call-service
               predicates:
                 - Path=/ws/**
+            - id: e-prescription-service
+              uri: lb://e-prescription-service
+              predicates:
+                - Path=/e-prescriptions/**
           globalcors:
             cors-configurations:
               '[/**]':

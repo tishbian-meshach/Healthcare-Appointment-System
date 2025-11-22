@@ -5,9 +5,11 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Clock, User, MapPin, Phone, CheckCircle, XCircle, FileText, Video } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { apiClient, Appointment as ApiAppointment, MedicalDetails } from '@/lib/api'
+import { apiClient, Appointment as ApiAppointment, MedicalDetails, EPrescription } from '@/lib/api'
 import { doctorAuth } from '@/lib/auth'
 import VideoCallModal from '../video-call-modal'
+import EPrescriptionForm from './e-prescription-form'
+import EPrescriptionView from './e-prescription-view'
 
 interface Appointment {
     id: string
@@ -80,14 +82,20 @@ interface AppointmentsViewProps {
 }
 
 export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
-   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
-   const [medicalDetailsAppointment, setMedicalDetailsAppointment] = useState<Appointment | null>(null)
-   const [medicalDetails, setMedicalDetails] = useState<MedicalDetails | null>(null)
-   const [medicalDetailsLoading, setMedicalDetailsLoading] = useState(false)
-   const [showMedicalDetailsDialog, setShowMedicalDetailsDialog] = useState(false)
-   const [videoCallAppointment, setVideoCallAppointment] = useState<Appointment | null>(null)
-   const [appointments, setAppointments] = useState<Appointment[]>([])
-   const [loading, setLoading] = useState(true)
+    const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null)
+    const [medicalDetailsAppointment, setMedicalDetailsAppointment] = useState<Appointment | null>(null)
+    const [medicalDetails, setMedicalDetails] = useState<MedicalDetails | null>(null)
+    const [medicalDetailsLoading, setMedicalDetailsLoading] = useState(false)
+    const [showMedicalDetailsDialog, setShowMedicalDetailsDialog] = useState(false)
+    const [videoCallAppointment, setVideoCallAppointment] = useState<Appointment | null>(null)
+    const [startingVideoCall, setStartingVideoCall] = useState<string | null>(null)
+    const [showEPrescriptionForm, setShowEPrescriptionForm] = useState(false)
+    const [ePrescriptionAppointment, setEPrescriptionAppointment] = useState<Appointment | null>(null)
+    const [showEPrescriptionView, setShowEPrescriptionView] = useState(false)
+    const [viewingEPrescriptionAppointment, setViewingEPrescriptionAppointment] = useState<Appointment | null>(null)
+    const [editingPrescription, setEditingPrescription] = useState<EPrescription | null>(null)
+    const [appointments, setAppointments] = useState<Appointment[]>([])
+    const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetchAppointments = async () => {
@@ -119,8 +127,14 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                videoCallId: apiApt.videoCallId
              }
             })
-          )
-          setAppointments(transformedAppointments)
+           )
+           // Sort appointments by date and time (oldest first)
+           const sortedAppointments = transformedAppointments.sort((a, b) => {
+             const dateTimeA = new Date(`${a.date}T${a.time}`)
+             const dateTimeB = new Date(`${b.date}T${b.time}`)
+             return dateTimeA.getTime() - dateTimeB.getTime()
+           })
+           setAppointments(sortedAppointments)
         } else {
           // No appointments found, set empty array
           setAppointments([])
@@ -235,9 +249,29 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                     <Button
                       size="sm"
                       className="gap-2 bg-green-600 hover:bg-green-700"
+                      disabled={startingVideoCall === appointment.id}
                       onClick={async (e) => {
                         e.stopPropagation()
+                        setStartingVideoCall(appointment.id)
                         try {
+                          // Send notification to patient about video call FIRST
+                          console.log('Sending video call notification...')
+                          const patientResponse = await apiClient.getPatientById(appointment.patientId)
+                          const patient = patientResponse.data
+
+                          if (patient) {
+                            console.log('Patient found:', patient.email)
+                            const emailResponse = await apiClient.sendGeneralEmail({
+                              recipientEmail: patient.email,
+                              subject: 'Video Call Started',
+                              message: `Your doctor has started a video call for your appointment on ${new Date(appointment.date).toLocaleDateString()}. Please join the call from your appointment dashboard.`
+                            })
+                            console.log('Video call email sent successfully:', emailResponse)
+                          } else {
+                            console.log('Patient not found')
+                          }
+
+                          // Now handle video call creation/setup
                           let videoCallId = appointment.videoCallId
 
                           if (!videoCallId) {
@@ -260,22 +294,86 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                                 })
                               } else {
                                 alert('Failed to create video call: ' + (createResponse.error || 'Unknown error'))
+                                setStartingVideoCall(null)
                                 return
                               }
                             }
                           }
 
-                          // Open video call modal
+                          // Open video call modal AFTER notification is sent
                           const updatedAppointment = { ...appointment, videoCallId }
                           setVideoCallAppointment(updatedAppointment)
                         } catch (error) {
                           console.error('Failed to start video call:', error)
                           alert('Failed to start video call. Please try again.')
+                        } finally {
+                          setStartingVideoCall(null)
                         }
                       }}
                     >
-                      <Video className="w-4 h-4" />
-                      Start Video Call
+                      {startingVideoCall === appointment.id ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Starting...
+                        </>
+                      ) : (
+                        <>
+                          <Video className="w-4 h-4" />
+                          Start Video Call
+                        </>
+                      )}
+                    </Button>
+                  )}
+
+                  {/* E-Prescription Buttons for Upcoming Appointments */}
+                  {appointment.status === 'upcoming' && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2"
+                        onClick={async (e) => {
+                          e.stopPropagation()
+                          try {
+                            // Check if prescription already exists
+                            const prescriptionResponse = await apiClient.getEPrescriptionsByAppointment(parseInt(appointment.id))
+                            if (prescriptionResponse.data && prescriptionResponse.data.length > 0) {
+                              // Show view with edit option
+                              setViewingEPrescriptionAppointment(appointment)
+                              setShowEPrescriptionView(true)
+                            } else {
+                              // Show create form
+                              setEPrescriptionAppointment(appointment)
+                              setShowEPrescriptionForm(true)
+                            }
+                          } catch (error) {
+                            console.error('Failed to check prescription:', error)
+                            // Default to create form
+                            setEPrescriptionAppointment(appointment)
+                            setShowEPrescriptionForm(true)
+                          }
+                        }}
+                      >
+                        <FileText className="w-4 h-4" />
+                        E-Prescription
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* E-Prescription View Button for Completed Appointments */}
+                  {appointment.status === 'completed' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-2"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setViewingEPrescriptionAppointment(appointment)
+                        setShowEPrescriptionView(true)
+                      }}
+                    >
+                      <FileText className="w-4 h-4" />
+                      View E-Prescription
                     </Button>
                   )}
                 </div>
@@ -298,6 +396,19 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
                 onClick={async (e) => {
                   e.stopPropagation()
                   try {
+                    // Check if e-prescription exists for this appointment
+                    const prescriptionResponse = await apiClient.getEPrescriptionsByAppointment(parseInt(appointment.id))
+                    const hasPrescription = prescriptionResponse.data && prescriptionResponse.data.length > 0
+
+                    if (!hasPrescription) {
+                      const confirmWithoutPrescription = confirm(
+                        'No e-prescription has been created for this appointment. Are you sure you want to mark it as completed? You can still create an e-prescription later if needed.'
+                      )
+                      if (!confirmWithoutPrescription) {
+                        return
+                      }
+                    }
+
                     const response = await apiClient.updateAppointmentStatus(parseInt(appointment.id), 'COMPLETED')
                     if (response.data) {
                       // Send notification to patient
@@ -530,6 +641,47 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
             </Button>
           </Card>
         </div>
+      )}
+
+      {/* E-Prescription Form Modal */}
+      {showEPrescriptionForm && ePrescriptionAppointment && (
+        <EPrescriptionForm
+          appointmentId={parseInt(ePrescriptionAppointment.id)}
+          doctorId={parseInt(doctorAuth.getUserId() || '0')}
+          patientId={ePrescriptionAppointment.patientId}
+          onClose={() => {
+            setShowEPrescriptionForm(false)
+            setEPrescriptionAppointment(null)
+            setEditingPrescription(null)
+          }}
+          onSuccess={() => {
+            setShowEPrescriptionForm(false)
+            setEPrescriptionAppointment(null)
+            setEditingPrescription(null)
+            // Refresh appointments to show updated data
+            window.location.reload()
+          }}
+          existingPrescription={editingPrescription || undefined}
+          isEditing={!!editingPrescription}
+        />
+      )}
+
+      {/* E-Prescription View Modal */}
+      {showEPrescriptionView && viewingEPrescriptionAppointment && (
+        <EPrescriptionView
+          appointmentId={parseInt(viewingEPrescriptionAppointment.id)}
+          onClose={() => {
+            setShowEPrescriptionView(false)
+            setViewingEPrescriptionAppointment(null)
+          }}
+          onEdit={(prescription) => {
+            setEditingPrescription(prescription)
+            setEPrescriptionAppointment(viewingEPrescriptionAppointment)
+            setShowEPrescriptionView(false)
+            setShowEPrescriptionForm(true)
+          }}
+          canEdit={viewingEPrescriptionAppointment.status === 'upcoming'}
+        />
       )}
     </div>
   )

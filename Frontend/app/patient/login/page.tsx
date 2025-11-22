@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
-import { Heart } from 'lucide-react'
+import { Heart, ArrowLeft } from 'lucide-react'
 import { apiClient } from '@/lib/api'
 import { patientAuth } from '@/lib/auth'
 
@@ -41,10 +41,18 @@ export default function PatientLoginPage() {
     <div className="min-h-screen bg-gradient-to-br from-background to-secondary flex flex-col">
       {/* Header */}
       <header className="border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 py-6 flex items-center gap-2">
-          <Heart className="w-6 h-6 text-primary" />
-          <Link href="/" className="text-xl font-bold text-foreground hover:text-primary transition-colors">
-            HealthCare
+        <div className="max-w-7xl mx-auto px-4 py-6 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Heart className="w-6 h-6 text-primary" />
+            <Link href="/" className="text-xl font-bold text-foreground hover:text-primary transition-colors">
+              HealthCare
+            </Link>
+          </div>
+          <Link href="/auth">
+            <Button variant="outline" size="sm">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back
+            </Button>
           </Link>
         </div>
       </header>
