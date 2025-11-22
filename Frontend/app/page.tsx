@@ -1,14 +1,24 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Heart, Calendar, Users, Shield, Clock, Star, Video, FileText, Bell, CheckCircle } from 'lucide-react'
+import { Heart, Calendar, Users, Shield, Clock, Star, Video, FileText, Bell, CheckCircle, Bot, Activity } from 'lucide-react'
 
 export default function LandingPage() {
   const features = [
     {
+      icon: Shield,
+      title: 'Secure Authentication',
+      description: 'Advanced authentication system ensuring secure access to your healthcare data.'
+    },
+    {
       icon: Calendar,
-      title: 'Easy Appointment Booking',
-      description: 'Schedule appointments with top healthcare professionals in just a few clicks.'
+      title: 'Slot-Based Appointment Booking',
+      description: 'Book appointments with available time slots for efficient scheduling and management.'
+    },
+    {
+      icon: Calendar,
+      title: 'Manage Appointments',
+      description: 'Easily schedule, reschedule, and track your healthcare appointments online.'
     },
     {
       icon: Video,
@@ -21,19 +31,24 @@ export default function LandingPage() {
       description: 'Receive digital prescriptions and manage your medical records online.'
     },
     {
+      icon: FileText,
+      title: 'Medical Records Management',
+      description: 'Securely store and access your complete medical history and health records online.'
+    },
+    {
+      icon: Bot,
+      title: 'AI Assistance Chatbot',
+      description: 'Get instant medical guidance and health information through our intelligent AI assistant.'
+    },
+    {
       icon: Bell,
       title: 'Smart Notifications',
-      description: 'Get timely reminders and updates about your appointments and health.'
+      description: 'Receive timely reminders and updates about appointments, prescriptions, and health alerts.'
     },
     {
       icon: Shield,
-      title: 'Secure & Private',
-      description: 'Your health data is protected with enterprise-grade security measures.'
-    },
-    {
-      icon: Users,
-      title: 'Expert Doctors',
-      description: 'Access a network of qualified healthcare professionals across specialties.'
+      title: 'Secure Payments with Stripe',
+      description: 'Process payments securely using Stripe integration for all healthcare transactions.'
     }
   ]
 

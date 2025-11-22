@@ -15,8 +15,11 @@ class ApiClient {
   private async request<T>(
     endpoint: string,
     options: RequestInit = {},
-    userType?: 'PATIENT' | 'DOCTOR'
+    userType?: 'PATIENT' | 'DOCTOR',
+    retryCount = 0
   ): Promise<ApiResponse<T>> {
+    const maxRetries = 2
+
     try {
       const url = `${this.baseURL}${endpoint}`
 
@@ -48,6 +51,8 @@ class ApiClient {
 
       const config: RequestInit = {
         headers,
+        // Add timeout to prevent race conditions on fast networks
+        signal: AbortSignal.timeout(10000), // 10 second timeout
         ...options,
       }
 
@@ -71,6 +76,17 @@ class ApiClient {
       const data = await response.json()
       return { data }
     } catch (error) {
+      // Retry logic for network errors
+      if (retryCount < maxRetries && (
+        error instanceof Error &&
+        (error.name === 'TimeoutError' || error.message.includes('Network') || error.message.includes('fetch'))
+      )) {
+        console.log(`Retrying request (${retryCount + 1}/${maxRetries}): ${endpoint}`)
+        // Add small delay before retry
+        await new Promise(resolve => setTimeout(resolve, 500 * (retryCount + 1)))
+        return this.request(endpoint, options, userType, retryCount + 1)
+      }
+
       return { error: error instanceof Error ? error.message : 'Network error' }
     }
   }
@@ -386,6 +402,7 @@ class ApiClient {
     })
   }
 
+
   async sendGeneralEmail(params: {
     recipientEmail: string
     subject: string
@@ -400,6 +417,47 @@ class ApiClient {
       method: 'POST',
       body: formData,
       headers: {}, // Let browser set content-type for FormData
+    })
+  }
+
+  // AI Assistance APIs
+  async aiDoctorConsultation(consultationData: {
+    symptoms: string
+    medicalHistory?: string
+    age?: number
+    gender?: string
+    additionalInfo?: string
+  }) {
+    return this.request<{
+      response: string
+      diagnosis?: string
+      recommendations?: string
+      suggestedDoctors?: string
+      appointments?: string
+      requiresAction?: boolean
+      actionType?: string
+    }>('/api/ai/consult', {
+      method: 'POST',
+      body: JSON.stringify(consultationData),
+    })
+  }
+
+  async aiGeneralAssistance(assistanceData: {
+    query: string
+    userId?: string
+    context?: string
+  }) {
+    return this.request<{
+      response: string
+      diagnosis?: string
+      recommendations?: string
+      suggestedDoctors?: string
+      appointments?: string
+      requiresAction?: boolean
+      actionType?: string
+    }>('/api/ai/assist', {
+      method: 'POST',
+      body: JSON.stringify(assistanceData),
     })
   }
 

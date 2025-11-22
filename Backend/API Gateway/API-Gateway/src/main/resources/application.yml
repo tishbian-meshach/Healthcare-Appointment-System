@@ -52,6 +52,10 @@ spring:
               uri: lb://e-prescription-service
               predicates:
                 - Path=/e-prescriptions/**
+            - id: ai-assistance-service
+              uri: lb://ai-assistance-service
+              predicates:
+                - Path=/ai/**
           globalcors:
             cors-configurations:
               '[/**]':

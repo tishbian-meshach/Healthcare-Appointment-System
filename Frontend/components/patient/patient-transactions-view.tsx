@@ -136,7 +136,7 @@ export default function PatientTransactionsView({ patientId }: PatientTransactio
                   <span>{formatDate(transaction.createdAt)}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 flex-shrink-0" />
+                  
                   <span className="font-semibold text-foreground">
                     ${transaction.amount} {transaction.currency}
                   </span>

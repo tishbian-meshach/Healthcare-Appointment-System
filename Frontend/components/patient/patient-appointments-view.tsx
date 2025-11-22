@@ -436,46 +436,58 @@ export default function PatientAppointmentsView({ viewType = 'scheduled' }: Pati
                     </div>
                   )}
 
-                  {/* Review Section for Completed Appointments */}
+                  {/* Review Section for Completed Appointments - UPDATED UI */}
                   {appointment.status === 'COMPLETED' && (
-                    <div className="pt-4 border-t border-border">
+                    <div className="pt-2" onClick={(e) => e.stopPropagation()}>
                       {patientReviews[appointment.doctorId] ? (
-                        <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                              <Star className="w-3 h-3 fill-green-600 text-green-600" />
+                         <div className="mt-4 pt-4 border-t border-border/40">
+                            <div className="flex justify-between items-start gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
+                                        <User className="w-4 h-4 text-gray-500" />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-foreground">Your Review</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {new Date(patientReviews[appointment.doctorId].createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                     <span className="font-bold text-sm">{patientReviews[appointment.doctorId].rating}.0</span>
+                                     <div className="flex">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <Star
+                                                key={star}
+                                                className={`w-4 h-4 ${
+                                                    star <= patientReviews[appointment.doctorId].rating
+                                                    ? 'fill-yellow-400 text-yellow-400' // Matching image style
+                                                    : 'text-gray-200'
+                                                }`}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
                             </div>
-                            <span className="font-medium text-green-800">Your Review</span>
-                          </div>
-
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-1">
-                              {renderStars(patientReviews[appointment.doctorId].rating)}
-                            </div>
-                            <span className="text-xs text-green-600">
-                              {new Date(patientReviews[appointment.doctorId].createdAt).toLocaleDateString()}
-                            </span>
-                          </div>
-
-                          {patientReviews[appointment.doctorId].comment && (
-                            <div className="bg-white/50 rounded p-3 border-l-2 border-green-300">
-                              <p className="text-sm text-green-900 italic">
-                                "{patientReviews[appointment.doctorId].comment}"
-                              </p>
-                            </div>
-                          )}
+                            {patientReviews[appointment.doctorId].comment && (
+                                <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                                    {patientReviews[appointment.doctorId].comment}
+                                </p>
+                            )}
                         </div>
                       ) : (
                         <Button
-                          className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2 w-full sm:w-auto gap-2"
                           onClick={(e) => {
                             e.stopPropagation()
                             console.log('Write review clicked for appointment:', appointment.id)
                             setReviewingAppointment(appointment)
                           }}
                         >
-                          <Star className="w-4 h-4 fill-current" />
-                          Write Review for Doctor
+                          <Star className="w-4 h-4" />
+                          Write Review
                         </Button>
                       )}
                     </div>

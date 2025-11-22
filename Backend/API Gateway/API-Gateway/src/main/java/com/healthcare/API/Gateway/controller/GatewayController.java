@@ -406,6 +406,47 @@ public class GatewayController {
         return proxyToService("e-prescription-service", "/api/e-prescriptions/" + id, "DELETE");
     }
 
+    // AI ASSISTANCE SERVICE ENDPOINTS
+    @PostMapping("/ai/consult")
+    @Operation(summary = "AI Doctor Consultation", description = "Get AI-powered medical consultation")
+    public ResponseEntity<?> aiDoctorConsultation(@RequestBody Object consultationData) {
+        return proxyToService("ai-assistance-service", "/api/ai/consult", consultationData);
+    }
+
+    @PostMapping("/ai/assist")
+    @Operation(summary = "AI General Assistance", description = "Get AI assistance for healthcare queries")
+    public ResponseEntity<?> aiGeneralAssistance(@RequestBody Object assistanceData) {
+        return proxyToService("ai-assistance-service", "/api/ai/assist", assistanceData);
+    }
+
+    @GetMapping("/ai/tools/doctors/{specialization}")
+    @Operation(summary = "Get Doctors by Specialization", description = "Find doctors by medical specialty")
+    public ResponseEntity<?> getDoctorsBySpecializationTool(@PathVariable String specialization) {
+        return proxyToService("ai-assistance-service", "/api/ai/tools/doctors/" + specialization);
+    }
+
+    @GetMapping("/ai/tools/appointments/patient/{patientId}")
+    @Operation(summary = "Get Patient Appointments", description = "Get appointments for a patient")
+    public ResponseEntity<?> getPatientAppointmentsTool(@PathVariable Long patientId) {
+        return proxyToService("ai-assistance-service", "/api/ai/tools/appointments/patient/" + patientId);
+    }
+
+    @GetMapping("/ai/tools/appointments/doctor/{doctorId}")
+    @Operation(summary = "Get Doctor Appointments", description = "Get appointments for a doctor")
+    public ResponseEntity<?> getDoctorAppointmentsTool(@PathVariable Long doctorId) {
+        return proxyToService("ai-assistance-service", "/api/ai/tools/appointments/doctor/" + doctorId);
+    }
+
+    @PostMapping("/ai/tools/appointments/book")
+    @Operation(summary = "Book Appointment via AI", description = "Book an appointment through AI assistance")
+    public ResponseEntity<?> bookAppointmentViaAi(
+            @RequestParam Long patientId,
+            @RequestParam Long doctorId,
+            @RequestParam String date,
+            @RequestParam String time) {
+        return proxyToService("ai-assistance-service", "/api/ai/tools/appointments/book?patientId=" + patientId + "&doctorId=" + doctorId + "&date=" + date + "&time=" + time, "POST");
+    }
+
     // General email notification endpoint
     @PostMapping("/notifications/email/general")
     @Operation(summary = "Send general email notification", description = "Send a custom email notification to any recipient")

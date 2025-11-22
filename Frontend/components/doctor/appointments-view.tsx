@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Clock, User, MapPin, Phone, CheckCircle, XCircle, FileText, Video } from 'lucide-react'
+import { Clock, User, MapPin, Phone, CheckCircle, XCircle, FileText, Video, Calendar } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { apiClient, Appointment as ApiAppointment, MedicalDetails, EPrescription } from '@/lib/api'
 import { doctorAuth } from '@/lib/auth'
 import VideoCallModal from '../video-call-modal'
@@ -96,6 +97,8 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
     const [editingPrescription, setEditingPrescription] = useState<EPrescription | null>(null)
     const [appointments, setAppointments] = useState<Appointment[]>([])
     const [loading, setLoading] = useState(true)
+    const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'tomorrow' | 'specific'>('all')
+    const [selectedDate, setSelectedDate] = useState('')
 
   useEffect(() => {
     const fetchAppointments = async () => {
@@ -170,7 +173,31 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
     }
   }
 
-  const filteredAppointments = appointments.filter(apt => apt.status === viewType)
+  const filteredAppointments = appointments.filter(apt => {
+    if (apt.status !== viewType) return false
+
+    if (viewType === 'upcoming') {
+      const appointmentDate = new Date(apt.date)
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+
+      switch (dateFilter) {
+        case 'today':
+          return appointmentDate.toDateString() === today.toDateString()
+        case 'tomorrow':
+          const tomorrow = new Date(today)
+          tomorrow.setDate(tomorrow.getDate() + 1)
+          return appointmentDate.toDateString() === tomorrow.toDateString()
+        case 'specific':
+          return selectedDate ? appointmentDate.toDateString() === new Date(selectedDate).toDateString() : true
+        case 'all':
+        default:
+          return true
+      }
+    }
+
+    return true
+  })
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -193,17 +220,62 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
     )
   }
 
-  if (filteredAppointments.length === 0) {
-    return (
-      <Card className="p-12 text-center">
-        <p className="text-muted-foreground">No {viewType} appointments</p>
-      </Card>
-    )
-  }
-
   return (
     <div className="space-y-4">
-      {filteredAppointments.map(appointment => (
+      {/* Date Filters for Upcoming Appointments */}
+      {viewType === 'upcoming' && (
+        <Card className="p-4">
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="text-sm font-medium text-muted-foreground mr-2">Filter by date:</span>
+            <Button
+              size="sm"
+              variant={dateFilter === 'all' ? 'default' : 'outline'}
+              onClick={() => setDateFilter('all')}
+            >
+              All
+            </Button>
+            <Button
+              size="sm"
+              variant={dateFilter === 'today' ? 'default' : 'outline'}
+              onClick={() => setDateFilter('today')}
+            >
+              Today
+            </Button>
+            <Button
+              size="sm"
+              variant={dateFilter === 'tomorrow' ? 'default' : 'outline'}
+              onClick={() => setDateFilter('tomorrow')}
+            >
+              Tomorrow
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant={dateFilter === 'specific' ? 'default' : 'outline'}
+                onClick={() => setDateFilter('specific')}
+              >
+                <Calendar className="w-4 h-4 mr-1" />
+                Specific Date
+              </Button>
+              {dateFilter === 'specific' && (
+                <Input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="w-auto"
+                />
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {filteredAppointments.length === 0 ? (
+        <Card className="p-12 text-center">
+          <p className="text-muted-foreground">No {viewType} appointments</p>
+        </Card>
+      ) : (
+        filteredAppointments.map(appointment => (
         <Card
           key={appointment.id}
           className="p-6 hover:shadow-md transition-shadow cursor-pointer"
@@ -528,7 +600,8 @@ export default function AppointmentsView({ viewType }: AppointmentsViewProps) {
             </div>
           )}
         </Card>
-      ))}
+      ))
+      )}
 
       {/* Video Call Modal */}
       {videoCallAppointment && (

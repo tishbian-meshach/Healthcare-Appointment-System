@@ -8,9 +8,12 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 @EnableFeignClients
 public class AppointmentServiceApplication {
 
+	static {
+		// Ensure SqliteInit is loaded early
+		SqliteInit.init();
+	}
+
 	public static void main(String[] args) {
-		// Disable SQLite native library cleanup to avoid Windows permission issues
-		System.setProperty("org.sqlite.SQLiteJDBCLoader.cleanup", "false");
 		SpringApplication.run(AppointmentServiceApplication.class, args);
 	}
 

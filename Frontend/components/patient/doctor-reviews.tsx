@@ -19,10 +19,40 @@ export default function DoctorReviews({ doctorId, patientId }: DoctorReviewsProp
   const [rating, setRating] = useState(5)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [patientNames, setPatientNames] = useState<Record<number, string>>({})
 
   useEffect(() => {
     fetchReviews()
   }, [doctorId])
+
+  useEffect(() => {
+    const fetchPatientNames = async () => {
+      const uniquePatientIds = [...new Set(reviews.map(review => review.patientId))]
+      const names: Record<number, string> = {}
+
+      for (const patientId of uniquePatientIds) {
+        if (!patientNames[patientId]) {
+          try {
+            const response = await apiClient.getPatientById(patientId)
+            if (response.data) {
+              names[patientId] = response.data.name
+            }
+          } catch (error) {
+            console.error(`Failed to fetch patient ${patientId}:`, error)
+            names[patientId] = `Patient #${patientId}`
+          }
+        }
+      }
+
+      if (Object.keys(names).length > 0) {
+        setPatientNames(prev => ({ ...prev, ...names }))
+      }
+    }
+
+    if (reviews.length > 0) {
+      fetchPatientNames()
+    }
+  }, [reviews, patientNames])
 
   const fetchReviews = async () => {
     try {
@@ -153,7 +183,7 @@ export default function DoctorReviews({ doctorId, patientId }: DoctorReviewsProp
                   <div className="flex items-center gap-2">
                     <User className="w-4 h-4 text-muted-foreground" />
                     <span className="text-sm text-muted-foreground">
-                      Patient #{review.patientId}
+                      {patientNames[review.patientId] || `Patient #${review.patientId}`}
                     </span>
                   </div>
                   {renderStars(review.rating)}

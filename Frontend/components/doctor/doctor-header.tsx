@@ -16,11 +16,13 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
   const [doctor, setDoctor] = useState<Doctor | null>(null)
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [editData, setEditData] = useState({
     name: '',
     specialization: '',
     email: '',
     hospitalName: '',
+    experience: 0,
     maxSlotsPerDay: 0,
     consultationFee: 0,
   })
@@ -42,6 +44,7 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
                 specialization: foundDoctor.specialization,
                 email: foundDoctor.email,
                 hospitalName: foundDoctor.hospitalName,
+                experience: foundDoctor.experience,
                 maxSlotsPerDay: foundDoctor.maxSlotsPerDay,
                 consultationFee: foundDoctor.consultationFee,
               })
@@ -58,6 +61,7 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
   }
 
   const handleSaveProfile = async () => {
+    setSaving(true)
     try {
       const userId = doctorAuth.getUserId()
       if (userId) {
@@ -73,6 +77,8 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
     } catch (error) {
       console.error('Failed to update profile:', error)
       alert('Failed to update profile')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -151,6 +157,14 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
                       />
                     </div>
                     <div className="space-y-2">
+                      <label className="text-sm font-medium text-foreground">Experience (years)</label>
+                      <Input
+                        type="number"
+                        value={editData.experience}
+                        onChange={(e) => setEditData({ ...editData, experience: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+                    <div className="space-y-2">
                       <label className="text-sm font-medium text-foreground">Max Slots Per Day</label>
                       <Input
                         type="number"
@@ -167,10 +181,10 @@ export default function DoctorHeader({ onLogout }: DoctorHeaderProps) {
                       />
                     </div>
                     <div className="flex gap-3">
-                      <Button onClick={handleSaveProfile} className="flex-1">
-                        Save Changes
+                      <Button onClick={handleSaveProfile} disabled={saving} className="flex-1">
+                        {saving ? 'Saving...' : 'Save Changes'}
                       </Button>
-                      <Button variant="outline" onClick={() => setEditing(false)} className="flex-1">
+                      <Button variant="outline" onClick={() => setEditing(false)} disabled={saving} className="flex-1">
                         Cancel
                       </Button>
                     </div>

@@ -16,6 +16,7 @@ export default function PatientHeader({ onLogout }: PatientHeaderProps) {
   const [patient, setPatient] = useState<Patient | null>(null)
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [editData, setEditData] = useState({
     name: '',
     email: '',
@@ -52,6 +53,7 @@ export default function PatientHeader({ onLogout }: PatientHeaderProps) {
   }
 
   const handleSaveProfile = async () => {
+    setSaving(true)
     try {
       const userId = patientAuth.getUserId()
       if (userId) {
@@ -67,6 +69,8 @@ export default function PatientHeader({ onLogout }: PatientHeaderProps) {
     } catch (error) {
       console.error('Failed to update profile:', error)
       alert('Failed to update profile')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -158,10 +162,10 @@ export default function PatientHeader({ onLogout }: PatientHeaderProps) {
                       />
                     </div>
                     <div className="flex gap-3">
-                      <Button onClick={handleSaveProfile} className="flex-1">
-                        Save Changes
+                      <Button onClick={handleSaveProfile} disabled={saving} className="flex-1">
+                        {saving ? 'Saving...' : 'Save Changes'}
                       </Button>
-                      <Button variant="outline" onClick={() => setEditing(false)} className="flex-1">
+                      <Button variant="outline" onClick={() => setEditing(false)} disabled={saving} className="flex-1">
                         Cancel
                       </Button>
                     </div>

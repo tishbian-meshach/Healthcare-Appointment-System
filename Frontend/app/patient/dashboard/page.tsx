@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -12,13 +12,36 @@ import PatientTransactionsView from '@/components/patient/patient-transactions-v
 import NotificationsList from '@/components/notifications/notifications-list'
 import MedicalDetailsForm from '@/components/patient/medical-details-form'
 import { auth } from '@/lib/auth'
+import { apiClient } from '@/lib/api'
 
 export default function PatientDashboardPage() {
   const [selectedDoctor, setSelectedDoctor] = useState<string | null>(null)
   const [view, setView] = useState<'doctors' | 'appointments' | 'transactions' | 'notifications' | 'medical'>('doctors')
   const [appointmentViewType, setAppointmentViewType] = useState<'scheduled' | 'completed' | 'cancelled'>('scheduled')
+  const [patientData, setPatientData] = useState<{ age: number; gender: string; medicalHistory?: string } | null>(null)
   const router = useRouter()
   const patientId = parseInt(auth.getUserId() || '0')
+
+  useEffect(() => {
+    const fetchPatientData = async () => {
+      try {
+        const response = await apiClient.getPatientById(patientId)
+        if (response.data) {
+          setPatientData({
+            age: response.data.age,
+            gender: response.data.gender,
+            medicalHistory: undefined // Could be fetched from medical details if needed
+          })
+        }
+      } catch (error) {
+        console.error('Failed to fetch patient data:', error)
+      }
+    }
+
+    if (patientId) {
+      fetchPatientData()
+    }
+  }, [patientId])
 
   const handleLogout = () => {
     auth.logout()
