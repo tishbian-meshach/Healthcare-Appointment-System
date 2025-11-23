@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+import { dirname, join } from 'path'
+import { fileURLToPath } from 'url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
+
 const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
@@ -12,6 +18,9 @@ const nextConfig = {
   },
   devIndicators: {
     buildActivity: false
+  },
+  turbopack: {
+    root: __dirname,
   },
   // Force no caching in development
   ...(process.env.NODE_ENV === 'development' && {

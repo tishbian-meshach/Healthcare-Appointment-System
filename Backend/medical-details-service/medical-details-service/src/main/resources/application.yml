@@ -34,8 +34,12 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:Backend/data/medical_details.db
+    url: jdbc:sqlite:/data/medical_details.db
+
 eureka:
   client:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    hostname: medical-details-service

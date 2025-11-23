@@ -6,6 +6,7 @@ import com.stripe.exception.StripeException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,6 +16,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/payments")
 @RequiredArgsConstructor
+@Slf4j
 @Tag(name = "Payments", description = "Payment processing and management API")
 public class PaymentController {
 
@@ -22,12 +24,22 @@ public class PaymentController {
 
     @PostMapping("/create-intent")
     @Operation(summary = "Create a payment intent for a doctor consultation")
-    public ResponseEntity<Payment> createPaymentIntent(
+    public ResponseEntity<?> createPaymentIntent(
             @RequestParam Long patientId,
             @RequestParam Long doctorId,
-            @RequestParam BigDecimal amount) throws StripeException {
-        Payment payment = paymentService.createPaymentIntent(patientId, doctorId, amount);
-        return ResponseEntity.ok(payment);
+            @RequestParam BigDecimal amount) {
+        log.info("Creating payment intent for patientId={}, doctorId={}, amount={}", patientId, doctorId, amount);
+        try {
+            Payment payment = paymentService.createPaymentIntent(patientId, doctorId, amount);
+            log.info("Successfully created payment intent: {}", payment.getStripePaymentIntentId());
+            return ResponseEntity.ok(payment);
+        } catch (StripeException e) {
+            log.error("Stripe error creating payment intent", e);
+            return ResponseEntity.status(500).body("Stripe error: " + e.getMessage());
+        } catch (Exception e) {
+            log.error("Error creating payment intent", e);
+            return ResponseEntity.status(500).body("Error creating payment intent: " + e.getMessage());
+        }
     }
 
     @PostMapping("/confirm/{paymentIntentId}")

@@ -23,11 +23,17 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:data/doctor.db
-  eureka:
-    client:
-      serviceUrl:
-        defaultZone: http://eureka-server:8761/eureka
+    url: jdbc:sqlite:/data/doctor.db
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://eureka-server:8761/eureka
+  instance:
+    prefer-ip-address: true
+    hostname: doctor-service
+
+---
 
 eureka:
   client:

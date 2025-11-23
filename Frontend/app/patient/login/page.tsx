@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
-import { Heart, ArrowLeft } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Heart, ArrowLeft, AlertCircle } from 'lucide-react'
 import { apiClient } from '@/lib/api'
 import { patientAuth } from '@/lib/auth'
 
@@ -14,11 +15,13 @@ export default function PatientLoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const router = useRouter()
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setError('')
 
     try {
       const response = await apiClient.loginPatient({ email, password })
@@ -27,11 +30,17 @@ export default function PatientLoginPage() {
         patientAuth.setAuth(response.data.token, response.data.id.toString(), response.data.name)
         router.push('/patient/dashboard')
       } else {
-        alert(response.error || 'Login failed')
+        setError(response.error || 'Invalid email or password')
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Login failed:', error)
-      alert('Login failed. Please try again.')
+      if (error?.response?.status === 400) {
+        setError('Invalid email or password. Please check your credentials.')
+      } else if (error?.response?.status === 401) {
+        setError('Invalid credentials. Are you sure you have a patient account?')
+      } else {
+        setError('Login failed. Please try again later.')
+      }
     } finally {
       setLoading(false)
     }
@@ -66,6 +75,13 @@ export default function PatientLoginPage() {
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            
             <div className="space-y-2">
               <label htmlFor="email" className="text-sm font-medium text-foreground">
                 Email Address

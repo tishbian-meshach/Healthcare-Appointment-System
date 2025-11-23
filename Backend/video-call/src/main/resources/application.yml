@@ -23,18 +23,22 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:Backend/data/video_call.db
-  eureka:
-    client:
-      serviceUrl:
-        defaultZone: http://eureka-server:8761/eureka
+    url: jdbc:sqlite:/data/video_call.db
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://eureka-server:8761/eureka
+  instance:
+    prefer-ip-address: true
+    hostname: video-call-service
+
+---
 
 eureka:
   client:
     serviceUrl:
       defaultZone: http://localhost:8761/eureka
-  instance:
-    hostname: localhost
 
 management:
   endpoints:

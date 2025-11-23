@@ -38,8 +38,11 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:Backend/data/payment.db
+    url: jdbc:sqlite:/data/payment.db
 eureka:
   client:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    hostname: payment-service

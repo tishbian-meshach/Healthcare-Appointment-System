@@ -23,7 +23,7 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:data/e_prescription.db
+    url: jdbc:sqlite:/data/e_prescription.db
   eureka:
     client:
       serviceUrl:

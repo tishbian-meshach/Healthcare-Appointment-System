@@ -42,7 +42,7 @@ function PaymentForm({ doctor, selectedDate, selectedTime, notes, onPaymentSucce
 
     setPaymentLoading(true)
     try {
-      const userId = localStorage.getItem('userId')
+      const userId = localStorage.getItem('patient_userId') || localStorage.getItem('userId')
       if (!userId) {
         alert('Please login first')
         return
@@ -214,7 +214,7 @@ function DoctorBookingModal({ doctor, onClose, onConfirm }: DoctorBookingModalPr
   const handlePaymentSuccess = async () => {
     setBookingLoading(true)
     try {
-      const userId = localStorage.getItem('userId')
+      const userId = localStorage.getItem('patient_userId') || localStorage.getItem('userId')
       if (!userId) {
         alert('Please login first')
         return

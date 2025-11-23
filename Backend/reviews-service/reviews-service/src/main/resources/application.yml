@@ -34,8 +34,12 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:sqlite:Backend/data/reviews.db
+    url: jdbc:sqlite:/data/reviews.db
+
 eureka:
   client:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    hostname: reviews-service

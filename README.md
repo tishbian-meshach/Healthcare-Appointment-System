@@ -110,7 +110,12 @@ If you prefer to run services individually for development:
    cd Frontend
    npm install
    npm run dev
+   # Or if using pnpm:
+   # pnpm install
+   # pnpm dev
    ```
+   
+   **Note**: Make sure you're in the `Frontend` directory (case-sensitive) when running the frontend commands.
 
 ## Environment Configuration
 
@@ -157,6 +162,16 @@ Once services are running, access Swagger documentation at:
    docker-compose down -v
    docker-compose up -d
    ```
+
+4. **Turbopack Build Errors (Frontend)**
+   If you see "Next.js inferred your workspace root, but it may not be correct":
+   - Ensure you're in the `Frontend` directory (case-sensitive on some systems)
+   - The `next.config.mjs` includes `turbo.root` configuration to fix this
+   - Try clearing Next.js cache:
+     ```bash
+     rm -rf .next
+     pnpm dev
+     ```
 
 ### Health Checks
 
